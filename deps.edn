@@ -95,7 +95,8 @@
 
   :repl
   {:extra-paths ["dev" "test"]
-   :extra-deps {criterium/criterium {:mvn/version "0.4.6"}
+   :extra-deps {io.github.tonksy/clj-reload {:git/url "https://github.com/greglook/clj-reload"
+                                             :git/sha "b27e4e25553562e615f18475f50559ce0112a11b"}
                 jolt-lang/nrepl {:git/url "https://github.com/jolt-lang/nrepl",
                                  :git/tag "v0.4.6"
                                  :git/sha "29c92b7a30824230cb7930064a50a4fb89490db7"}}}

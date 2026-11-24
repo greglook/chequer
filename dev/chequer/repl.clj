@@ -5,6 +5,7 @@
     [clojure.java.io :as io]
     [clojure.repl :refer :all]
     [clojure.string :as str]
+    [clj-reload.core :as reload]
     [malli.core :as m]
     [malli.error :as me]
     [next.jdbc :as jdbc]
@@ -13,6 +14,9 @@
     (java.time
       Instant
       LocalDate)))
+
+
+(reload/init {:dirs ["dev" "src" "test"]})
 
 
 (def system
@@ -46,7 +50,7 @@
     (println "Stopping...")
     (stop))
   (println "Reloading...")
-  ;; TODO: do real transitive loading here...
-  (require 'chequer.core :reload)
-  (println "Starting...")
-  (#'start))
+  (let [reloaded (reload/reload)]
+    (println "Starting...")
+    (#'start)
+    reloaded))
