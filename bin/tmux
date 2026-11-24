@@ -23,7 +23,7 @@ fi
 tmux -2 new-session -d -s chequer -x ${COLUMNS:-80} -y ${LINES:-20}
 
 tmux rename-window -t chequer:1 vcs
-tmux send-keys  -t chequer:3 "jj log" C-m
+tmux send-keys  -t chequer:1 "jj log" C-m
 
 tmux new-window -t chequer:2 -n run
 
@@ -33,8 +33,8 @@ tmux send-keys  -t chequer:3 "vi README.md" C-m
 tmux new-window -t chequer:4 -n build
 
 tmux new-window -t chequer:5 -n robut
-tmux send-keys  -t chequer:5 "dirge" C-m
+#tmux send-keys  -t chequer:5 "dirge" C-m
 
 # Attach to session
-tmux select-window -t chequer:3
+tmux select-window -t chequer:1
 tmux attach -t chequer
