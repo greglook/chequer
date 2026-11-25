@@ -12,6 +12,7 @@
     [db.jdbc]
     [jdbc.core :as jdbc]
     [jolt.fs :as fs]
+    [jolt.host :as host]
     [tick.core :as t]))
 
 
@@ -57,16 +58,26 @@
   "chequer/migrations")
 
 
-(defmacro ^:private list-migration-files
-  "The migration file names, listed at compile time: an embedded resource
-  directory cannot be listed in a built binary, but its files can still be
-  read."
+(defn- list-migration-files
+  "The sorted migration file names. A built binary lists its embedded
+  resources, since an embedded directory cannot be listed through the
+  filesystem; otherwise (under `jolt run`, which embeds nothing) the resource
+  directory is listed directly."
   []
-  (vec (sort (map fs/file-name (fs/list-dir (io/resource migrations-dir))))))
+  (let [prefix (str migrations-dir "/")
+        embedded (keep (fn [resource-name]
+                         (when (str/starts-with? resource-name prefix)
+                           (let [filename (subs resource-name (count prefix))]
+                             (when-not (str/includes? filename "/")
+                               filename))))
+                       (host/embedded-resource-names))]
+    (vec (sort (if (seq embedded)
+                 embedded
+                 (map fs/file-name (fs/list-dir (io/resource migrations-dir))))))))
 
 
 (def migration-files
-  "Vector of migration filenames, collected at build time."
+  "Vector of migration filenames, collected at startup."
   (list-migration-files))
 
 

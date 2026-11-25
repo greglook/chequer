@@ -328,13 +328,20 @@
                                 :body (ByteArrayInputStream. (.getBytes "{not json" "UTF-8"))}))))
         (is (= 400 (:status (request h :put (str "/plans/" pid) {:title 42}))))
         (is (= 400 (:status (h {:request-method :put :uri (str "/plans/" pid)
-                                :headers {"origin" base-url "content-type" "application/json"}
-                                :body (ByteArrayInputStream. (.getBytes "{\"icon\":\"\\ud83e\\uddf3\"}" "UTF-8"))})))
-            "Jolt's data.json can't read surrogate-pair escapes; that must be a 400, not a 500")
-        (is (= 400 (:status (h {:request-method :put :uri (str "/plans/" pid)
                                 :headers {"origin" base-url "content-type" "application/json" "datastar-request" "true"}
                                 :body (ByteArrayInputStream. (.getBytes "{not json" "UTF-8"))})))
             "glimmer-datastar parses Datastar bodies first; malformed JSON must still be a 400")))))
+
+
+(deftest surrogate-pair-escapes-are-decoded
+  (with-app
+    (fn [h sys]
+      (let [pid (create-plan! h "P")]
+        (is (= 204 (:status (h {:request-method :put :uri (str "/plans/" pid)
+                                :headers {"origin" base-url "content-type" "application/json"}
+                                :body (ByteArrayInputStream. (.getBytes "{\"icon\":\"\\ud83e\\uddf3\"}" "UTF-8"))}))))
+        (is (= "🧳" (:icon (db/q1 (:db sys) ["SELECT icon FROM plan WHERE id = ?" pid])))
+            "an escaped surrogate pair is one emoji, not two lone surrogates")))))
 
 
 (deftest icon-fields-share-one-emoji-picker

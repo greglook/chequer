@@ -3,7 +3,7 @@
  :deps
  {jolt-lang/time
   {:git/url "https://github.com/jolt-lang/time.git"
-   :git/sha "28d55d626680fc3d843b0432c18c7cc148e24926"}
+   :git/sha "6c12a58d08586ca60421099d2d3d0bcd473238ac"}
 
   jolt-lang/db
   {:git/url "https://github.com/jolt-lang/db"
