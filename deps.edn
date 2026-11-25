@@ -3,31 +3,33 @@
  :deps
  {jolt-lang/time
   {:git/url "https://github.com/jolt-lang/time.git"
-   :git/sha "6c12a58d08586ca60421099d2d3d0bcd473238ac"}
+   :git/tag "v0.0.18"
+   :git/sha "ec750bbe1f02050389258292bcc35b95b9eca756"}
 
   jolt-lang/db
   {:git/url "https://github.com/jolt-lang/db"
-   :git/sha "1a25bcbc1489a39223b98949b175dceab18b2638"}
+   :git/tag "v0.4.12"
+   :git/sha "ed872fabd76746c3a891e96665c874bf03f369d1"}
 
   jolt-lang/ring-chez-adapter
   {:git/url "https://github.com/jolt-lang/ring-chez-adapter"
-   :git/tag "v0.8.0"
-   :git/sha "87e637e2ce3b6d25fee67b8bf86cd7595eea30a4"}
+   :git/tag "v0.11.1"
+   :git/sha "83938a69a098bc92046b3e65e74335947e93bc04"}
 
   jolt-lang/http-client
   {:git/url "https://github.com/jolt-lang/http-client"
-   :git/tag "v0.1.5"
-   :git/sha "5a9706e093d09d480c1d8ad70d8b64dfa505398d"}
+   :git/tag "v0.1.10"
+   :git/sha "bf1485ebd44b798d96306913ad800e76a9f58957"}
 
   jolt-lang/jolt-crypto
   {:git/url "https://github.com/jolt-lang/crypto"
-   :git/tag "v0.2.0"
-   :git/sha "e6981b853adc543120b785a0c29b6d7d6a10f0fe"}
+   :git/tag "v0.2.1"
+   :git/sha "b9c64853243750ee65815144adfb69cc7ccacfe8"}
 
   jolt-lang/glimmer-datastar
   {:git/url "https://github.com/jolt-lang/glimmer-datastar"
-   :git/tag "v0.1.7"
-   :git/sha "2c8024eb6c05282ea9a062942b28af1cd3c9bd09"}
+   :git/tag "v0.1.12"
+   :git/sha "1ee12aaaf587c5fae22cb94747fe280c20e3380b"}
 
   org.clojure/tools.cli
   {:git/url "https://github.com/clojure/tools.cli"
@@ -36,8 +38,8 @@
 
   org.clojure/tools.logging
   {:git/url "https://github.com/jolt-lang/logging"
-   :git/tag "v0.0.2"
-   :git/sha "ec6747e55583118d881faf4ab41e68d7e587ce4c"}
+   :git/tag "v0.0.3"
+   :git/sha "35b73131991336d6d008078016f2f87497fa713d"}
 
   org.clojure/data.json
   {:git/url "https://github.com/clojure/data.json.git"
@@ -50,6 +52,7 @@
 
   metosin/malli
   {:git/url "https://github.com/metosin/malli"
+   :git/tag "0.20.3"
    :git/sha "91d3c1bb81288d5b2e3d260fd9847da3b74c631c"}
 
   ring/ring-core
@@ -94,8 +97,8 @@
   {:extra-paths ["dev" "test"]
    :extra-deps {criterium/criterium {:mvn/version "0.4.6"}
                 jolt-lang/nrepl {:git/url "https://github.com/jolt-lang/nrepl",
-                                 :git/tag "v0.4.0"
-                                 :git/sha "7efdd6c"}}}
+                                 :git/tag "v0.4.6"
+                                 :git/sha "29c92b7a30824230cb7930064a50a4fb89490db7"}}}
 
   :release
   {:jolt/build
