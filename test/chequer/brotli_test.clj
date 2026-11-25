@@ -56,6 +56,18 @@
   (first (async/alts!! [[ch v] (async/timeout 2000)])))
 
 
+(defn- closes?
+  "True when puts to ch start failing within two seconds. A put already pending when ch
+  closes stays pending, so each attempt is short and abandoned on timeout."
+  [ch]
+  (let [deadline (+ (System/currentTimeMillis) 2000)]
+    (loop []
+      (cond
+        (false? (first (async/alts!! [[ch :probe] (async/timeout 50)]))) true
+        (< (System/currentTimeMillis) deadline) (recur)
+        :else false))))
+
+
 (deftest acceptable-follows-accept-encoding
   (is (brotli/acceptable? "gzip, deflate, br, zstd"))
   (is (brotli/acceptable? "BR;q=0.5"))
@@ -96,5 +108,5 @@
     (let [src (async/chan)
           out (brotli/compress-channel src)]
       (async/close! out)
-      (put!! src "frame")
-      (is (false? (put!! src "frame")) "src is closed once a chunk finds out closed"))))
+      (is (true? (put!! src "frame")))
+      (is (closes? src) "src is closed once a chunk finds out closed"))))
