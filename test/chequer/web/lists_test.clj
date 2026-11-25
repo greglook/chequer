@@ -411,6 +411,36 @@
             (is (= 400 (:status (request h :post (str "/lists/" other "/tasks") {:signals {:title "x" :section (str g2)}}))))))))))
 
 
+(deftest checked-tasks-can-be-deleted-from-a-list-or-section
+  (with-app
+    (fn [h sys]
+      (let [d (:db sys)
+            lid (create-list! h "L")
+            _ (request h :post (str "/lists/" lid "/sections") {:signals {:title "G"}})
+            g (:id (db/q1 d ["SELECT id FROM list_section"]))
+            _ (doseq [[title section] [["a" g] ["b" g] ["c" nil]]]
+                (request h :post (str "/lists/" lid "/tasks") {:signals (cond-> {:title title} section (assoc :section (str section)))}))
+            [a b c] (task-ids sys)
+            page #(:body (request h :get (str "/lists/" lid)))
+            titles #(mapv :title (db/q d ["SELECT title FROM task ORDER BY id"]))]
+        (testing "with nothing checked, the menu items are disabled"
+          (is (= 2 (count (re-seq #"<button[^>]*disabled[^>]*title=\"There are no completed tasks\"" (page)))))
+          (is (str/includes? (page) "class=\"folded\"")))
+        (doseq [id [a b c]]
+          (request h :post (str "/tasks/" id "/state?to=completed")))
+        (testing "the confirmations count the completed tasks"
+          (is (str/includes? (page) "Delete 3 completed tasks?"))
+          (is (str/includes? (page) "Delete 2 completed tasks?")))
+        (is (ok? (request h :post (str "/tasks/" b "/state?to=pending"))))
+        (is (ok? (request h :delete (str "/list-sections/" g "/completed"))))
+        (is (= ["b" "c"] (titles)))
+        (is (str/includes? (page) "Delete 1 completed task?"))
+        (is (ok? (request h :delete (str "/lists/" lid "/completed"))))
+        (is (= ["b"] (titles)))
+        (is (= 404 (:status (request h :delete "/lists/999/completed"))))
+        (is (= 404 (:status (request h :delete "/list-sections/999/completed"))))))))
+
+
 (defn- make-plan!
   "A plan titled title with sections {section-title [task-title...]} (nil for unsectioned). Returns its id."
   [{:keys [db]} u title sections]

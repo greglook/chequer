@@ -284,6 +284,35 @@
   nil)
 
 
+(defn- delete-completed!
+  "Delete the completed tasks of list lid matching the SQL condition [where & params],
+  logging a :delete event for each."
+  [tx user lid [where & params]]
+  (let [ts (jdbc/fetch tx (into [(str "SELECT id, title FROM task WHERE state = 'completed' AND " where
+                                      " ORDER BY id")]
+                                params))]
+    (when (seq ts)
+      (doseq [t ts]
+        (record! tx user "task" (:id t) lid :delete {:title (:title t)}))
+      (jdbc/execute! tx (into [(str "DELETE FROM task WHERE state = 'completed' AND " where)] params))
+      (touch-list! lid :header :structure))
+    nil))
+
+
+(defn delete-completed-tasks!
+  "Delete the completed tasks of list {:id}, in every section, logging a :delete event for each."
+  [tx user {:keys [id]}]
+  (plans/fetch-existing tx "list" id)
+  (delete-completed! tx user id ["list_id = ?" id]))
+
+
+(defn delete-completed-section-tasks!
+  "Delete the completed tasks of list section {:id}, logging a :delete event for each."
+  [tx user {:keys [id]}]
+  (let [{lid :list_id} (plans/fetch-existing tx "list_section" id)]
+    (delete-completed! tx user lid ["section_id = ?" id])))
+
+
 (defn place-task!
   "Move task {:id} into section :section-id (nil for none) of its list, just before task
   :before of that section (or last, when nil)."

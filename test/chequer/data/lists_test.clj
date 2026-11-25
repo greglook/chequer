@@ -217,6 +217,34 @@
                (subvec (events d) before)))))))
 
 
+(deftest deleting-completed-tasks-deletes-and-logs-only-completed-ones
+  (with-user
+    (fn [d u]
+      (let [{:keys [lid g1 a b c]} (seed d u)]
+        (doseq [[id state] [[a :completed] [b :skipped] [c :completed]]]
+          (tx! d #(lists/set-state! % u {:id id :state state})))
+        (testing "a section's deletes only its completed tasks"
+          (let [before (count (events d))]
+            (is (= #{[:list lid] [:list lid :header] [:list lid :structure]}
+                   (:topics (tx! d #(lists/delete-completed-section-tasks! % u {:id g1})))))
+            (is (= [["c"] [["G1" ["b"]]]] (shape (helpers/load-list d lid))))
+            (is (= [{:entity_type "task" :entity_id a :list_id lid :action "delete" :data {:title "a"}}]
+                   (subvec (events d) before)))))
+        (testing "a list's deletes its completed tasks in and out of sections"
+          (let [e (tx! d #(lists/create-task! % u {:list-id lid :section-id g1 :title "e"}))]
+            (tx! d #(lists/set-state! % u {:id (:result e) :state :completed}))
+            (let [before (count (events d))]
+              (tx! d #(lists/delete-completed-tasks! % u {:id lid}))
+              (is (= [[] [["G1" ["b"]]]] (shape (helpers/load-list d lid))))
+              (is (= [{:entity_type "task" :entity_id c :list_id lid :action "delete" :data {:title "c"}}
+                      {:entity_type "task" :entity_id (:result e) :list_id lid :action "delete" :data {:title "e"}}]
+                     (subvec (events d) before))))))
+        (testing "with none completed, nothing is written"
+          (let [before (events d)]
+            (is (= #{} (:topics (tx! d #(lists/delete-completed-tasks! % u {:id lid})))))
+            (is (= before (events d)))))))))
+
+
 (deftest deleting-a-list-cascades-and-a-missing-task-delete-is-a-no-op
   (with-user
     (fn [d u]
@@ -248,7 +276,9 @@
                  #(lists/set-state! % u {:id 99 :state :completed})
                  #(lists/place-task! % u {:id 99 :section-id nil :before nil})
                  #(lists/create-section! % u {:list-id 99 :title "x"})
-                 #(lists/create-task! % u {:list-id 99 :title "x"})]]
+                 #(lists/create-task! % u {:list-id 99 :title "x"})
+                 #(lists/delete-completed-tasks! % u {:id 99})
+                 #(lists/delete-completed-section-tasks! % u {:id 99})]]
         (is (= :chequer/not-found
                (:type (ex-data (try (tx! d f) (catch Exception e e))))))))))
 

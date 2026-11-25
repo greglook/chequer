@@ -939,14 +939,15 @@ progress::-moz-progress-bar {
 
 /* The edit, history, archive and delete buttons, which move into the triple-dot menu when
    the row would wrap. The query widths are each row's measured width, at 16px text, with
-   a little to spare. */
+   a little to spare. A list's menu always shows, for its own items, and its .folded items
+   repeat the buttons, showing only once they've moved. */
 .list-header > .controls > .header-actions,
 .plan-header > .controls > .header-actions {
   display: contents;
 }
 
-.list-header > .controls > details.more,
-.plan-header > .controls > details.more {
+.plan-header > .controls > details.more,
+.list-header .menu-items > .folded {
   display: none;
 }
 
@@ -963,8 +964,8 @@ progress::-moz-progress-bar {
     display: none;
   }
 
-  .list-header > .controls > details.more {
-    display: inline-block;
+  .list-header .menu-items > .folded {
+    display: inline-flex;
   }
 }
 
@@ -984,8 +985,8 @@ progress::-moz-progress-bar {
       display: none;
     }
 
-    .list-header > .controls > details.more {
-      display: inline-block;
+    .list-header .menu-items > .folded {
+      display: inline-flex;
     }
   }
 

@@ -324,6 +324,12 @@
             "<path d=\"M3 4h18v4H3zM5 8v12h14V8M12 18v-6M9 15l3-3 3 3\"/></svg>")))
 
 
+(def check-x-icon
+  "A checked box, for actions on checked tasks."
+  (raw (str "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\">"
+            "<path d=\"M4 4h16v16H4zM8 12l3 3 5-6\"/></svg>")))
+
+
 (defn icon-button
   "A button showing icon, with label as its hover text, running the Datastar expression click."
   [icon label click]
@@ -389,6 +395,13 @@
   "A red menu item running a DELETE of path once question is confirmed."
   [question path]
   (menu-button trash-icon "Delete" (confirmed question (str "@delete('" path "')")) {:class "danger"}))
+
+
+(defn fold
+  "Menu item el, marked as one that repeats a control shown outside the menu, so that it
+  shows only when CSS folds that control away."
+  [[tag attrs & body]]
+  (into [tag (update attrs :class #(str/trim (str % " folded")))] body))
 
 
 (defn escape-expr

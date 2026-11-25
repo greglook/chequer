@@ -60,6 +60,17 @@
   (+ (:completed counts 0) (:skipped counts 0)))
 
 
+(defn- delete-completed-menu-item
+  "A red menu item deleting the n completed tasks at url once confirmed, disabled when there
+  are none."
+  [n url]
+  (web/menu-button web/check-x-icon "Delete completed tasks"
+                   (web/confirmed (str "Delete " n " completed task" (when (not= 1 n) "s") "?")
+                                  (str "@delete('" url "')"))
+                   (cond-> {:class "danger"}
+                     (zero? n) (assoc :disabled true :title "There are no completed tasks"))))
+
+
 (defn- list-due
   "When the list or its first open task is due, ignoring the list's own due date once it's done."
   [l done? next-due]
@@ -167,7 +178,9 @@
        (move-buttons path)
        (delete-icon-button (str "confirm('Delete this section and its ' + el.dataset.taskCount + ' task(s)?') && "
                                 "@delete('" path "')")
-                           {:data-task-count (str task-count)})]]
+                           {:data-task-count (str task-count)})
+       (more-menu
+         (delete-completed-menu-item (:completed counts 0) (str path "/completed")))]]
      (edit-form signal path
                 (field "Title" "title" (:list.section/title section) {:required true})
                 (icon-field (:list.section/icon section))
@@ -274,13 +287,15 @@
          (icon-button web/unarchive-icon "Unarchive" (str "@post('" path "/unarchive')"))
          (icon-button web/archive-icon "Archive" (str "@post('" path "/archive')")))
        (delete-icon-button (web/confirmed "Delete this list?" (str "@delete('" path "')")))]
+      ;; The .folded items repeat the header actions, and show only when those are folded away.
       (more-menu
-        (web/edit-menu-item signal)
-        (web/history-menu-item path)
-        (if archived?
-          (web/menu-button web/unarchive-icon "Unarchive" (str "@post('" path "/unarchive')"))
-          (web/menu-button web/archive-icon "Archive" (str "@post('" path "/archive')")))
-        (delete-menu-item "Delete this list?" path))]
+        (delete-completed-menu-item (:completed counts 0) (str path "/completed"))
+        (web/fold (web/edit-menu-item signal))
+        (web/fold (web/history-menu-item path))
+        (web/fold (if archived?
+                    (web/menu-button web/unarchive-icon "Unarchive" (str "@post('" path "/unarchive')"))
+                    (web/menu-button web/archive-icon "Archive" (str "@post('" path "/archive')"))))
+        (web/fold (delete-menu-item "Delete this list?" path)))]
      (edit-form signal path
                 (field "Title" "title" (:list/title l) {:required true})
                 (icon-field (:list/icon l))
@@ -581,6 +596,12 @@
   (mutate req nil (fn [tx user _] (lists/unarchive-list! tx user {:id (by-id req)}))))
 
 
+(defn delete-completed-tasks
+  "DELETE /lists/:id/completed: deletes the list's completed tasks."
+  [req]
+  (mutate req nil (fn [tx user _] (lists/delete-completed-tasks! tx user {:id (by-id req)}))))
+
+
 (defn create-section
   "POST /lists/:id/sections."
   [req]
@@ -603,6 +624,12 @@
   "DELETE /list-sections/:id."
   [req]
   (mutate req nil (fn [tx user _] (lists/delete-section! tx user {:id (by-id req)}))))
+
+
+(defn delete-completed-section-tasks
+  "DELETE /list-sections/:id/completed: deletes the section's completed tasks."
+  [req]
+  (mutate req nil (fn [tx user _] (lists/delete-completed-section-tasks! tx user {:id (by-id req)}))))
 
 
 (defn move-section
@@ -689,11 +716,13 @@
    [:delete ["lists" :id] delete-list]
    [:post ["lists" :id "archive"] archive-list]
    [:post ["lists" :id "unarchive"] unarchive-list]
+   [:delete ["lists" :id "completed"] delete-completed-tasks]
    [:post ["lists" :id "add-plans"] add-plans]
    [:post ["lists" :id "sections"] create-section]
    [:post ["lists" :id "tasks"] create-task]
    [:put ["list-sections" :id] update-section]
    [:delete ["list-sections" :id] delete-section]
+   [:delete ["list-sections" :id "completed"] delete-completed-section-tasks]
    [:post ["list-sections" :id "move"] move-section]
    [:put ["tasks" :id] update-task]
    [:delete ["tasks" :id] delete-task]

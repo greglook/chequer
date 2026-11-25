@@ -15,13 +15,14 @@ ARG DEBIAN_VERSION=trixie
 FROM docker.io/library/debian:${DEBIAN_VERSION}-slim AS build
 
 ARG DEBIAN_FRONTEND=noninteractive
-ARG JOLT_VERSION=v0.8.23
-ARG JOLT_SHA256=90031be43241e61d0788a2f1bbd3da56d8f4324ae9fa87271f9637b43a6071f2
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       ca-certificates curl git liblz4-1 zlib1g libtinfo6 libuuid1 libsqlite3-0 \
  && rm -rf /var/lib/apt/lists/*
+
+ARG JOLT_VERSION=v0.8.30
+ARG JOLT_SHA256=c9eb00ce9b58e6ab19dcfc324edad2ad5127bab7339e8d018ce2c30876037bdd
 
 RUN curl -fsSL https://raw.githubusercontent.com/jolt-lang/jolt/main/install \
       | bash -s -- --dir /usr/local/bin --version "$JOLT_VERSION" --checksum "$JOLT_SHA256"
