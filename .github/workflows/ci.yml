@@ -1,18 +1,20 @@
 name: ci
 
 on:
-  - push
-  - pull_request
+  push:
+    branches:
+      - main
+  pull_request:
 
 env:
-  JOLT_VERSION: v0.8.23
-  JOLT_SHA256: 90031be43241e61d0788a2f1bbd3da56d8f4324ae9fa87271f9637b43a6071f2
+  JOLT_VERSION: v0.8.30
+  JOLT_SHA256: c9eb00ce9b58e6ab19dcfc324edad2ad5127bab7339e8d018ce2c30876037bdd
   CLJSTYLE_VERSION: 0.17.642
   CLJ_KONDO_VERSION: 2025.01.16
 
 jobs:
   changes:
-    runs-on: node-26
+    runs-on: ubuntu-latest
     outputs:
       test: ${{ steps.filter.outputs.test }}
       style: ${{ steps.filter.outputs.style }}
@@ -25,19 +27,19 @@ jobs:
         with:
           filters: |
             test:
-              - '.gitea/workflows/ci.yml'
+              - '.github/workflows/ci.yml'
               - 'deps.edn'
               - 'bin/test'
               - 'resources/**'
               - 'src/**'
               - 'test/**'
             style:
-              - '.gitea/workflows/ci.yml'
+              - '.github/workflows/ci.yml'
               - '.cljstyle'
               - 'src/**'
               - 'test/**'
             lint:
-              - '.gitea/workflows/ci.yml'
+              - '.github/workflows/ci.yml'
               - '.clj-kondo/**'
               - 'src/**'
               - 'test/**'
@@ -45,16 +47,15 @@ jobs:
   test:
     needs: changes
     if: needs.changes.outputs.test == 'true'
-    runs-on: node-26
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
       - name: Install jolt
         run: |
           set -euo pipefail
-          SUDO="$(command -v sudo || true)"
-          $SUDO apt-get update
-          $SUDO apt-get install -y --no-install-recommends git liblz4-1 zlib1g libtinfo6 libsqlite3-0 libuuid1
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends git liblz4-1 zlib1g libtinfo6 libsqlite3-0 libuuid1
           curl -fsSL https://raw.githubusercontent.com/jolt-lang/jolt/main/install \
             | bash -s -- --dir "$HOME/.jolt" --version "$JOLT_VERSION" --checksum "$JOLT_SHA256"
           echo "$HOME/.jolt" >> "$GITHUB_PATH"
@@ -74,14 +75,13 @@ jobs:
   style:
     needs: changes
     if: needs.changes.outputs.style == 'true'
-    runs-on: node-26
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
       - name: Install cljstyle
         run: |
           set -euo pipefail
-          command -v unzip >/dev/null || { $(command -v sudo || true) apt-get update && $(command -v sudo || true) apt-get install -y --no-install-recommends unzip; }
           mkdir -p "$HOME/bin" && cd "$(mktemp -d)"
           curl -fsSLo cljstyle.zip "https://github.com/greglook/cljstyle/releases/download/${CLJSTYLE_VERSION}/cljstyle_${CLJSTYLE_VERSION}_linux_amd64_static.zip"
           unzip -o cljstyle.zip -d "$HOME/bin"
@@ -93,14 +93,13 @@ jobs:
   lint:
     needs: changes
     if: needs.changes.outputs.lint == 'true'
-    runs-on: node-26
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
       - name: Install clj-kondo
         run: |
           set -euo pipefail
-          command -v unzip >/dev/null || { $(command -v sudo || true) apt-get update && $(command -v sudo || true) apt-get install -y --no-install-recommends unzip; }
           mkdir -p "$HOME/bin" && cd "$(mktemp -d)"
           curl -fsSLo clj-kondo.zip "https://github.com/clj-kondo/clj-kondo/releases/download/v${CLJ_KONDO_VERSION}/clj-kondo-${CLJ_KONDO_VERSION}-linux-amd64.zip"
           unzip -o clj-kondo.zip -d "$HOME/bin"
