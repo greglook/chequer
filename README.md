@@ -21,8 +21,7 @@ build.
 With a container:
 
 ```sh
-bin/build image
-podman run -d --name chequer -p 3000:3000 -v chequer-data:/data chequer:dev
+docker run -d --name chequer -p 3000:3000 -v chequer-data:/data ghcr.io/greglook/chequer:dev
 ```
 
 Or build the binary (this requires Jolt) and run it with the example config:
