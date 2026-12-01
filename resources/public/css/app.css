@@ -1649,11 +1649,12 @@ ol.results {
     font-size: 1.5rem;
   }
 
-  /* Row controls drop to their own line, under the title. */
-  .task .row > .controls,
-  .plan-task .row > .controls {
-    flex-basis: 100%;
-    justify-content: flex-end;
+  /* The title takes the row's spare width and wraps within it, so the controls stay
+     on the title's line. */
+  .task .row > .title,
+  .plan-task .row > .title {
+    flex: 1 1 0;
+    min-width: 0;
   }
 
   form.edit {
