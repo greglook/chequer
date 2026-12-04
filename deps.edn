@@ -75,6 +75,13 @@
  :jolt/build
  {:embed ["resources"]}
 
+ :jolt/tree-shake
+ {:allow-dynamic [clojure.core/requiring-resolve
+                  borkdude.dynaload/resolve*
+                  juxt.clip.impl.core/metacircular-analyzer
+                  ring-chez.adapter/run-server
+                  ring-chez.adapter/stop-server]}
+
  :nrepl/middleware
  [nrepl.middleware/default-middleware]
 
@@ -102,7 +109,4 @@
                                  :git/sha "29c92b7a30824230cb7930064a50a4fb89490db7"}}}
 
   :release
-  {:jolt/build
-   {:opt true
-    :closed-world true
-    :direct-link true}}}}
+  {:jvm-opts [#_"-Dmalli.registry/type=custom"]}}}

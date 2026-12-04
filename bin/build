@@ -10,7 +10,14 @@ if [[ $1 = clean ]]; then
 
 elif [[ $1 = release ]]; then
     shift
-    exec jolt -A:release build -m chequer.main -o target/release/chequer "$@"
+    exec jolt -A:release build \
+        --boot small \
+        --closed-world \
+        --direct-link \
+        --opt \
+        -m chequer.main \
+        -o target/release/chequer \
+        "$@"
 
 elif [[ $1 = image ]]; then
     shift
