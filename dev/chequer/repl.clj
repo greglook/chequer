@@ -5,7 +5,7 @@
     [clojure.java.io :as io]
     [clojure.repl :refer :all]
     [clojure.string :as str]
-    [clj-reload.core :as reload]
+    [jolt.reload :as reload]
     [malli.core :as m]
     [malli.error :as me]
     [next.jdbc :as jdbc]
