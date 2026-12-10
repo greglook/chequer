@@ -1,6 +1,5 @@
 {:lint-as
- {chequer.db/with-tx clojure.core/let
-  juxt.clip.core/with-deps clojure.core/fn}
+ {chequer.db/with-tx clojure.core/let}
 
  :linters
  {:consistent-alias

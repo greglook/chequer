@@ -1,5 +1,5 @@
 (ns chequer.core
-  "System wiring: the ring handler, middleware, and the clip system of components which\n  hold the application's state, from the database to the HTTP server."
+  "System wiring: the ring handler, middleware, and the system of components which\n  hold the application's state, from the database to the HTTP server."
   (:require
     [chequer.auth :as auth]
     [chequer.db :as db]
@@ -7,6 +7,7 @@
     [chequer.oidc :as oidc]
     [chequer.router :as router]
     [chequer.sessions :as sessions]
+    [chequer.system :as system]
     [chequer.web.emoji :as emoji]
     [chequer.web.history :as history]
     [chequer.web.lists :as lists]
@@ -15,7 +16,6 @@
     [clojure.java.io :as io]
     [clojure.string :as str]
     [clojure.tools.logging :as log]
-    [juxt.clip.core :as clip]
     [ring-chez.adapter :as adapter]
     [ring.middleware.cookies :refer [wrap-cookies]]
     [ring.middleware.not-modified :refer [wrap-not-modified]]
@@ -147,29 +147,26 @@
 
 
 (defn system-config
-  "Construct a clip component system from the config."
+  "Construct the component system definition for the config."
   [cfg]
-  {:components
-   (->
-     {:cfg {:start (constantly cfg)}
-      :db {:start #(db/open (get-in cfg [:database :path]))
-           :post-start db/migrate!
-           :stop db/close!}
-      :live {:start live/live
-             :stop live/stop!}
-      ;; TODO: rename this to a more general :auth component?
-      :oidc {:start (constantly nil)}
-      :server {:start (list start-server
-                            {:cfg cfg
-                             :db (clip/ref :db)
-                             :live (clip/ref :live)
-                             :oidc (clip/ref :oidc)})
-               :stop adapter/stop-server}}
-     (cond->
-       (= :oidc (get-in cfg [:auth :mode]))
-       (assoc :oidc {:start #(oidc/provider cfg)}
-              :sweeper {:start (list sessions/start-sweeper! (clip/ref :db))
-                        :stop stop-sweeper!})))})
+  (cond->
+    {:cfg {:const cfg}
+     :db {:start #(db/open (get-in cfg [:database :path]))
+          :post-start db/migrate!
+          :stop db/close!}
+     :live {:start live/live
+            :stop live/stop!}
+     ;; TODO: rename this to a more general :auth component?
+     :oidc {:const nil}
+     :server {:deps [:cfg :db :live :oidc]
+              :start start-server
+              :stop adapter/stop-server}}
+
+    (= :oidc (get-in cfg [:auth :mode]))
+    (assoc :oidc {:start #(oidc/provider cfg)}
+           :sweeper {:deps [:db]
+                     :start #(sessions/start-sweeper! (:db %))
+                     :stop stop-sweeper!})))
 
 
 (defn start!
@@ -178,18 +175,10 @@
   If a component fails to start, the ones already started are stopped and the failure is
   rethrown."
   [cfg]
-  (let [sys-cfg (system-config cfg)]
-    (try
-      (vary-meta (clip/start sys-cfg) assoc ::system-config sys-cfg)
-      (catch Exception e
-        (if-let [partial-sys (::clip/system (ex-data e))]
-          (do (clip/stop sys-cfg partial-sys)
-              (throw (or (ex-cause e) e)))
-          (throw e))))))
+  (system/start! (system-config cfg)))
 
 
 (defn stop!
   "Stop the components of a system returned by start!, in reverse dependency order."
   [sys]
-  (clip/stop (::system-config (meta sys)) sys)
-  nil)
+  (system/stop! sys))
