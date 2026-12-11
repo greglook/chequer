@@ -24,10 +24,20 @@
 (deftest open-applies-pragmas-to-every-connection
   (with-db
     (fn [d]
-      (doseq [conn (cons (:writer d) @(:readers d))]
-        (is (= "wal" (:journal_mode (jdbc/fetch-one conn "PRAGMA journal_mode"))))
-        (is (= 1 (:foreign_keys (jdbc/fetch-one conn "PRAGMA foreign_keys"))))
-        (is (= 5000 (:timeout (jdbc/fetch-one conn "PRAGMA busy_timeout"))))))))
+      (with-open [reader (jdbc/connection (:readers d))]
+        (doseq [conn [(:writer d) reader]]
+          (is (= "wal" (:journal_mode (jdbc/fetch-one conn "PRAGMA journal_mode"))))
+          (is (= 1 (:foreign_keys (jdbc/fetch-one conn "PRAGMA foreign_keys"))))
+          (is (= 5000 (:timeout (jdbc/fetch-one conn "PRAGMA busy_timeout"))))))
+      (is (= 0 (:query_only (jdbc/fetch-one (:writer d) "PRAGMA query_only")))))))
+
+
+(deftest readers-are-query-only
+  (with-db
+    (fn [d]
+      (is (= {:query_only 1} (db/q1 d ["PRAGMA query_only"])))
+      (is (thrown? Exception (db/q d ["INSERT INTO thing (name) VALUES ('x') RETURNING id"])))
+      (is (nil? (db/q1 d ["SELECT id FROM thing"]))))))
 
 
 (deftest with-tx-returns-result-and-topics
@@ -96,11 +106,11 @@
 (deftest reader-pool-is-restored-after-use
   (with-db
     (fn [d]
-      (let [n (count @(:readers d))]
-        (db/q d ["SELECT 1"])
-        (is (= n (count @(:readers d))))
-        (is (thrown? Exception (db/q d ["SELECT * FROM missing"])))
-        (is (= n (count @(:readers d))) "a failed read still returns its connection")))))
+      (is (= 0 (:open (db/reader-stats d))) "readers open lazily")
+      (db/q d ["SELECT 1"])
+      (is (= {:open 1 :idle 1 :in-use 0} (select-keys (db/reader-stats d) [:open :idle :in-use])))
+      (is (thrown? Exception (db/q d ["SELECT * FROM missing"])))
+      (is (= 0 (:in-use (db/reader-stats d))) "a failed read still returns its connection"))))
 
 
 ;; ## Schema Migration

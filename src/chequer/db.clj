@@ -1,5 +1,5 @@
 (ns chequer.db
-  "SQLite access: a locked writer connection, a reader pool, transactions and migrations.
+  "SQLite access: a locked writer connection, a pool of query-only readers, transactions and migrations.
 
   Schema migrations are loaded from `resources/chequer/migrations/<yyyymmdd>-<nnn>-<slug>.sql`,
   where `nnn` is the schema version the database is at after the migration.
@@ -9,6 +9,7 @@
     [clojure.java.io :as io]
     [clojure.string :as str]
     [clojure.tools.logging :as log]
+    [db.datasource :as ds]
     [db.jdbc]
     [jdbc.core :as jdbc]
     [jolt.fs :as fs]
@@ -18,38 +19,45 @@
 
 ;; ## DB Connection
 
-(def ^:private reader-count
-  "Number of pooled read connections."
+(def ^:private max-readers
+  "Most read connections open at once."
   4)
 
 
+(def ^:private connection-pragmas
+  "PRAGMAs run on every connection: WAL, foreign keys and a busy timeout."
+  ["PRAGMA journal_mode=WAL"
+   "PRAGMA foreign_keys=ON"
+   "PRAGMA busy_timeout=5000"])
+
+
 (defn- connect
-  "Open a connection to the SQLite file at path with WAL, foreign keys and a busy timeout."
+  "Open a connection to the SQLite file at path with the connection PRAGMAs applied."
   [path]
   (let [conn (jdbc/connection (str "sqlite:" path))]
-    (jdbc/execute! conn "PRAGMA journal_mode=WAL")
-    (jdbc/execute! conn "PRAGMA foreign_keys=ON")
-    (jdbc/execute! conn "PRAGMA busy_timeout=5000")
+    (doseq [pragma connection-pragmas]
+      (jdbc/execute! conn pragma))
     conn))
 
 
 (defn open
-  "Open the database at path: one writer connection guarded by :lock plus a pool of readers."
+  "Open the database at path: one writer connection guarded by :lock, plus :readers, a pooled
+  datasource of query-only connections opened as reads need them."
   [path]
   (let [writer (connect path)]
     {:path path
      :writer writer
      :lock (Object.)
-     ;; TODO: change this to a LinkedBlockingQueue for better fiber behavior
-     ;; TODO: make these read-only connections?
-     :readers (atom (vec (repeatedly reader-count #(connect path))))}))
+     :readers (ds/pooled-datasource (str "sqlite:" path)
+                                    {:max-size max-readers
+                                     :init-sql (conj connection-pragmas "PRAGMA query_only=ON")})}))
 
 
 (defn close!
-  "Close the writer and every pooled reader connection of db."
+  "Close the writer and the reader pool of db."
   [{:keys [writer readers]}]
-  (doseq [conn (cons writer @readers)]
-    (.close conn)))
+  (ds/close-datasource readers)
+  (.close writer))
 
 
 ;; ## Schema Migration
@@ -250,34 +258,19 @@
 
 ;; ## Read Operations
 
-(defn- checkout
-  "Atomically take a connection from the readers atom, or nil if the pool is empty."
-  [readers]
-  (loop []
-    (let [pool @readers]
-      (when-let [conn (peek pool)]
-        (if (compare-and-set! readers pool (pop pool))
-          conn
-          (recur))))))
-
-
-(defn- with-reader
-  "Call f with a pooled reader, returning it afterwards; falls back to the locked writer if the pool is empty."
-  [{:keys [writer lock readers]} f]
-  (if-let [conn (checkout readers)]
-    (try
-      (f conn)
-      (finally (swap! readers conj conn)))
-    (locking lock (f writer))))
-
-
 (defn q
-  "Run the read sqlvec and return all rows."
-  [db sqlvec]
-  (with-reader db #(jdbc/fetch % sqlvec)))
+  "Run the read sqlvec on a pooled reader and return all rows."
+  [{:keys [readers]} sqlvec]
+  (jdbc/fetch readers sqlvec))
 
 
 (defn q1
-  "Run the read sqlvec and return the first row, or nil."
-  [db sqlvec]
-  (with-reader db #(jdbc/fetch-one % sqlvec)))
+  "Run the read sqlvec on a pooled reader and return the first row, or nil."
+  [{:keys [readers]} sqlvec]
+  (jdbc/fetch-one readers sqlvec))
+
+
+(defn reader-stats
+  "Counts of the reader pool's connections: {:max-size .. :open .. :idle .. :in-use ..}."
+  [{:keys [readers]}]
+  (ds/stats readers))
