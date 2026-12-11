@@ -3,33 +3,33 @@
  :deps
  {jolt-lang/time
   {:git/url "https://github.com/jolt-lang/time.git"
-   :git/tag "v0.0.18"
-   :git/sha "ec750bbe1f02050389258292bcc35b95b9eca756"}
+   :git/tag "v0.0.21"
+   :git/sha "f5f94685c510076594c17f39b8c51d652b0837d8"}
 
   jolt-lang/db
   {:git/url "https://github.com/jolt-lang/db"
-   :git/tag "v0.4.12"
-   :git/sha "ed872fabd76746c3a891e96665c874bf03f369d1"}
+   :git/tag "v0.6.1"
+   :git/sha "887ad44ce5c4081f1966a8234ae7b7a1d8b0e154"}
 
   jolt-lang/ring-chez-adapter
   {:git/url "https://github.com/jolt-lang/ring-chez-adapter"
-   :git/tag "v0.11.1"
-   :git/sha "83938a69a098bc92046b3e65e74335947e93bc04"}
+   :git/tag "v0.13.1"
+   :git/sha "6e9f97ff1ba77bf0414fb7025c848523349ca03e"}
 
   jolt-lang/http-client
   {:git/url "https://github.com/jolt-lang/http-client"
-   :git/tag "v0.1.10"
-   :git/sha "bf1485ebd44b798d96306913ad800e76a9f58957"}
+   :git/tag "v0.1.13"
+   :git/sha "4763b4682002e9233822fccff74b8d295e3c3ad8"}
 
   jolt-lang/jolt-crypto
   {:git/url "https://github.com/jolt-lang/crypto"
-   :git/tag "v0.2.1"
-   :git/sha "b9c64853243750ee65815144adfb69cc7ccacfe8"}
+   :git/tag "v0.6.0"
+   :git/sha "98928b65d5a5ed2d643bf5b90e0abf4eeb881b44"}
 
   jolt-lang/glimmer-datastar
   {:git/url "https://github.com/jolt-lang/glimmer-datastar"
-   :git/tag "v0.1.12"
-   :git/sha "1ee12aaaf587c5fae22cb94747fe280c20e3380b"}
+   :git/tag "v0.1.16"
+   :git/sha "18379408c5d3b255ea73ae6d9eaab8f370937de3"}
 
   org.clojure/tools.cli
   {:git/url "https://github.com/clojure/tools.cli"
@@ -47,8 +47,8 @@
 
   metosin/malli
   {:git/url "https://github.com/metosin/malli"
-   :git/tag "0.20.3"
-   :git/sha "91d3c1bb81288d5b2e3d260fd9847da3b74c631c"}
+   :git/tag "0.20.4"
+   :git/sha "b1332cafd2f09380fbb7dc586746143613f3d6f7"}
 
   ring/ring-core
   {:mvn/version "1.15.6"}
@@ -74,7 +74,9 @@
  {:allow-dynamic [clojure.core/requiring-resolve
                   borkdude.dynaload/resolve*
                   ring-chez.adapter/run-server
-                  ring-chez.adapter/stop-server]}
+                  ring-chez.adapter/stop-server
+                  ring-chez.adapter/request-teardown!
+                  ring-chez.adapter/teardown-pass!]}
 
  :nrepl/middleware
  [nrepl.middleware/default-middleware]
