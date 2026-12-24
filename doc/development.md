@@ -80,6 +80,19 @@ clj-kondo --lint src test
 
 The linting rules are configured in `.clj-kondo/config.edn`.
 
+## Emoji
+
+The icon picker searches the emoji in `resources/chequer/emoji.txt`, generated from Unicode's emoji list and
+the search keywords in its CLDR project. To update it for a new Unicode release, raise the CLDR release in
+`bin/build` and run:
+
+```sh
+bin/build update-emoji
+```
+
+When an everyday word doesn't find a fitting emoji, add it to `resources/chequer/emoji-aliases.txt`, which is
+edited by hand.
+
 ## Building
 
 Compile the project into a stand-alone binary:

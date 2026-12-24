@@ -1,0 +1,99 @@
+# Our own search keywords for emoji, for everyday words that emoji.txt lacks or matches badly.
+# Each line is an emoji, exactly as in emoji.txt, a tab, and keywords separated by " | ". An
+# emoji ranks just below an exact name match for a search that is one of its keywords here.
+# `bin/build update-emoji` doesn't change this file.
+
+# Shopping
+🛒	groceries | grocery | supermarket | shopping list | errands
+🛍️	shops | mall
+🥦	vegetables | veggies | produce
+🍎	fruit | snack | snacks
+🥩	butcher
+🥛	dairy
+🍞	bakery
+🥫	pantry | canned goods | cans
+🧊	frozen | freezer
+🧂	spices | seasoning
+🧴	toiletries | shampoo | sunscreen | lotion | deodorant
+🪥	toothpaste
+🧻	toilet paper | paper towels | tissues
+🥤	drinks | beverages
+
+# Chores and the home
+🏠	home | household
+🧹	chores | clean | cleaning | cleanup | housework | sweep | vacuum | dust
+🪣	mop
+🧺	laundry | washing
+🍽️	dishes | dinner | meal | meals | restaurant
+🗑️	trash | bin | rubbish
+♻️	recycling | recycle
+🛏️	bedroom
+🛋️	furniture | living room | couch
+🛁	bathroom
+🍳	kitchen | recipe | recipes | breakfast
+🥪	lunch
+🍖	bbq | barbecue | grill
+🪴	plants | houseplants
+🌱	garden | gardening | lawn | yard | yard work
+🔧	fix | repair | repairs | maintenance | plumbing
+🧰	tools | hardware
+🪚	diy | woodworking
+📦	moving | storage | boxes | return | returns
+🔑	keys | rent
+
+# Tasks and paperwork
+✅	todo | to-do | to do | task | tasks | done
+📝	notes | homework | write | draft
+📄	documents | document | paperwork | forms
+📅	appointment | appointments | schedule | deadline | due date
+⏰	reminder | reminders
+❗	important
+🚨	urgent | emergency
+🎯	goal | goals | priority
+💼	work | job | business
+👥	meeting | meetings
+📞	call | phone call
+✉️	mail | letter | letters
+🧾	bills | bill | taxes | tax | expenses | budget
+💳	payment | subscription | subscriptions
+👛	wallet
+🛡️	insurance | protection
+🔒	security | password | passwords
+
+# Travel
+✈️	plane | flight | flights | travel
+🏝️	vacation | holiday | holidays | getaway
+🧳	packing | trip | suitcase | suitcases
+🛂	passport | visa
+🚗	car | cars | drive | garage | car wash
+🛣️	road trip
+⛽	gas | petrol | oil change
+⛺	camping | campsite
+🥾	hiking | hike | trail
+🔦	flashlight | torch
+🛶	kayak | kayaking | paddling
+
+# Health and people
+🩺	doctor | checkup | vet
+🦷	dentist
+💊	medicine | medication | meds | prescription | prescriptions | pharmacy | vitamins
+🩹	first aid
+🏋️	workout | gym | exercise | fitness | training
+💇	haircut | hairdresser | salon
+🐾	pets | pet
+👶	baby | newborn
+🧒	kids | children | childcare
+👪	family
+
+# Fun and gadgets
+🎁	gifts | presents | present
+🎉	celebration | celebrate
+📚	books | reading | study | studying | library
+🎮	games | gaming
+🎲	board games | board game
+🎬	movies | movie | film | films
+📷	photos | photo | pictures
+🔌	charger | chargers | cable | cables | electronics
+💡	ideas | idea
+🎨	art | crafts | craft | hobby | hobbies
+💝	donate | donation | donations

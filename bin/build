@@ -28,11 +28,31 @@ elif [[ $1 = image ]]; then
     fi
 
 elif [[ $1 = update-emoji ]]; then
-    # Regenerate resources/chequer/emoji.txt from Unicode's emoji-test.txt: the fully-qualified
-    # emoji without skin tone variants, as tab-separated emoji and name lines under their
-    # group and subgroup headings.
+    # Regenerate resources/chequer/emoji.txt from Unicode's emoji-test.txt and the English
+    # search keywords in CLDR's annotations: the fully-qualified emoji without skin tone
+    # variants, as tab-separated emoji, name and keywords (joined by " | ") lines under their
+    # group and subgroup headings. Our own keywords are in emoji-aliases.txt, not here.
+    # CLDR's "latest" tag is out of date, so raise this release along with the emoji version.
+    cldr="https://raw.githubusercontent.com/unicode-org/cldr/release-49/common"
     out="resources/chequer/emoji.txt"
-    curl -sSfL "https://www.unicode.org/Public/emoji/latest/emoji-test.txt" | awk '
+    tmp="$(mktemp -d)"
+    trap 'rm -rf "$tmp"' EXIT
+    curl -sSfL "https://www.unicode.org/Public/emoji/latest/emoji-test.txt" -o "$tmp/emoji-test.txt"
+    curl -sSfL "$cldr/annotations/en.xml" -o "$tmp/annotations.xml"
+    curl -sSfL "$cldr/annotationsDerived/en.xml" -o "$tmp/derived.xml"
+    awk '
+      # CLDR leaves the variation selector U+FE0F out of its emoji.
+      function key(emoji) { gsub(/\xEF\xB8\x8F/, "", emoji); return emoji }
+      FILENAME != ARGV[ARGC - 1] {
+        if (/<annotation cp="[^"]+">/) {
+          split($0, parts, "\"")
+          sub(/^[^>]*>/, "")
+          sub(/<.*/, "")
+          gsub(/&lt;/, "<"); gsub(/&gt;/, ">"); gsub(/&quot;/, "\""); gsub(/&amp;/, "\\&")
+          keywords[parts[2]] = $0
+        }
+        next
+      }
       /^# (Version|Date):/ { print; next }
       /^# (group|subgroup):/ { print; next }
       /; fully-qualified/ {
@@ -40,9 +60,12 @@ elif [[ $1 = update-emoji ]]; then
         sub(/^[^#]*# /, "")
         emoji = $1
         sub(/^[^ ]+ E[0-9.]+ /, "")
-        print emoji "\t" $0
+        k = keywords[key(emoji)]
+        if (k == "") print "No keywords for " emoji " " $0 > "/dev/stderr"
+        print emoji "\t" $0 (k == "" ? "" : "\t" k)
       }
-    ' > "$out"
+    ' "$tmp/annotations.xml" "$tmp/derived.xml" "$tmp/emoji-test.txt" > "$tmp/emoji.txt"
+    cp "$tmp/emoji.txt" "$out"
     echo "Wrote $(grep -vc '^#' "$out") emoji to $out"
 
 else
