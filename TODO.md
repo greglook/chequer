@@ -19,4 +19,3 @@ A list of miscellaneous items I notice that I want to fix later.
 
 ## Future Ideas
 - Organize plans in a hierarchical structure
-- Automatically suggest icon for task?

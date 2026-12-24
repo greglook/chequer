@@ -59,7 +59,11 @@ list never changes that list.
   independent sequences.
 - **Text:** titles are short single-line plain text. Descriptions support
   markdown and are sanitized when rendered to HTML.
-- **Icons:** a single emoji.
+- **Icons:** a single emoji. The icon picker suggests ones that suit the title.
+  Unless configured not to, creating an entity without an icon gives it the
+  best suggestion, if that matches the title well. Changing a title later never
+  changes the icon, and a task or section copied from a plan keeps the plan's
+  icon, or lack of one.
 
 
 ### Plan
@@ -349,6 +353,8 @@ The `ini` file has these sections and keys:
   - `time-zone` - default display time zone
 - `[database]`
   - `path` - path to the SQLite file
+- `[icons]`
+  - `auto` - whether to choose icons for new entities (default `true`)
 - `[auth]`
   - `mode` - one of `single`, `proxy`, or `oidc`
 - `[auth.single]`

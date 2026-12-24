@@ -39,6 +39,7 @@ header=X-Remote-User
                    :base-url "http://127.0.0.1:3000"
                    :time-zone "UTC"}
           :database {:path "chequer.db"}
+          :icons {:auto? true}
           :auth {:mode :single
                  :single {:name "owner" :title "Owner"}
                  :proxy {:header nil :trusted-proxies ["127.0.0.1" "::1"]}
@@ -80,6 +81,13 @@ header=X-Remote-User
     (is (= (* 30 60 1000) (ttl "30m")))
     (is (thrown? Exception (ttl "14")))
     (is (thrown? Exception (ttl "soon")))))
+
+
+(deftest icons-auto-is-true-or-false
+  (let [auto-set #(get-in (config/normalize {"icons" {"auto" %}}) [:icons :auto?])]
+    (is (true? (auto-set "true")))
+    (is (false? (auto-set "false")))
+    (is (thrown-with-msg? Exception #"expected true or false" (auto-set "maybe")))))
 
 
 (deftest trusted-proxies-split-on-commas

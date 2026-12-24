@@ -32,7 +32,7 @@
 (deftest parse-reads-emoji-with-their-group-and-subgroup
   (let [[grinning :as entries] (emoji/parse sample)]
     (is (= 6 (count entries)))
-    (is (= {:emoji "😀" :name "grinning face" :words ["grinning" "face"] :keywords []
+    (is (= {:emoji "😀" :name "grinning face" :words ["grinning" "face"] :phrases [] :keywords []
             :tags ["smileys" "emotion" "face" "smiling"]}
            grinning))
     (is (= ["laugh" "lol" "big" "grin"] (:keywords (second entries))))
@@ -105,3 +105,48 @@
         aliases (emoji/parse-aliases (slurp (io/resource "chequer/emoji-aliases.txt")))]
     (is (< 50 (count aliases)))
     (is (= [] (remove bundled (keys aliases))))))
+
+
+(deftest suggest-ranks-matches-in-a-title
+  (let [index (emoji/suggestion-index
+                (emoji/add-aliases
+                  (emoji/parse "# group: Things
+🐕\tdog\tpet
+👨‍🏭\tman factory worker\tdog
+🌭\thot dog\tfrankfurter | sausage
+🥛\tglass of milk\tdrink
+🔴\tred circle\tgeometric
+🦷\ttooth\tdentist
+🇯🇴\tflag: Jordan\tflag
+")
+                  {"🦷" ["dentist"] "🐕" ["vet visit"]}))
+        suggested (fn [title] (mapv :emoji (emoji/suggest index title 5)))
+        confident (fn [title] (mapv :emoji (filter :confident? (emoji/suggest index title 5))))]
+    (testing "names, aliases and the noun a name is about are confident matches"
+      (is (= ["🐕" "🌭"] (confident "Walk the dogs!")) "in the plural too, and without the variants")
+      (is (= ["🥛"] (confident "buy milk")))
+      (is (= ["🐕"] (confident "Vet visit"))))
+    (testing "the longest phrase wins, then the last"
+      (is (= "🌭" (first (suggested "Hot dog"))))
+      (is (= "🦷" (first (suggested "dog dentist"))))
+      (is (= "🐕" (first (suggested "dentist for the dog")))))
+    (testing "keywords, vague nouns and flags aren't"
+      (is (= ["🌭"] (suggested "Sausage")))
+      (is (= [] (confident "Sausage")))
+      (is (= [] (suggested "Run in a circle")))
+      (is (= ["🇯🇴"] (suggested "Call Jordan")))
+      (is (= [] (confident "Call Jordan"))))
+    (testing "only whole words match, and nothing matches nothing"
+      (is (= [] (suggested "dogma")))
+      (is (= [] (suggested "The 1 and only")))
+      (is (= [] (suggested "")))
+      (is (= [] (suggested nil))))
+    (testing "the result is limited"
+      (is (= 1 (count (emoji/suggest index "dog" 1)))))))
+
+
+(deftest auto-icon-suits-everyday-titles
+  (doseq [[title e] {"Buy groceries" "🛒" "Walk the dog" "🐕" "Call the dentist" "🦷" "Cookies" "🍪"
+                     "Pay car insurance" "🛡️" "Book flights to Japan" "✈️" "Water bottle" "🚰"
+                     "Miscellaneous" nil "Skin care" nil "Plan" nil "Before leaving" nil "" nil}]
+    (is (= e (emoji/auto-icon title)) title)))

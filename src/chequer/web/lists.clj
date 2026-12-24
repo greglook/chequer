@@ -563,7 +563,7 @@
   [req]
   (mutate req "new-list-errors"
           (fn [tx user body]
-            (let [id (lists/create-list! tx user (merge {:title nil} (list-attrs body req)))]
+            (let [id (lists/create-list! tx user (web/with-auto-icon req (merge {:title nil} (list-attrs body req))))]
               (add-plan/add-plans! tx user id (plan-ids body))
               (web/list-path id (:title body))))
           #(web/created-response req %)))
@@ -608,7 +608,8 @@
   (let [id (by-id req)]
     (mutate req (str "new-list-section-" id "-errors")
             (fn [tx user body]
-              (lists/create-section! tx user (assoc (merge {:title nil} (select-keys body [:title :icon])) :list-id id))))))
+              (lists/create-section! tx user (assoc (web/with-auto-icon req (merge {:title nil} (select-keys body [:title :icon])))
+                                                    :list-id id))))))
 
 
 (defn update-section
@@ -646,7 +647,7 @@
             (fn [tx user body]
               (let [section (web/parse-id (:section body))]
                 (web/with-errors-id (str "new-task-" id (when section (str "-" section)) "-errors")
-                  #(lists/create-task! tx user (assoc (merge {:title nil} (task-attrs tx body req))
+                  #(lists/create-task! tx user (assoc (web/with-auto-icon req (merge {:title nil} (task-attrs tx body req)))
                                                       :list-id id :section-id section)))))
             (web/create-task-response req))))
 

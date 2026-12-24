@@ -19,18 +19,21 @@
 
 
 (defn- with-app
-  "Call (f handler sys) with the full app handler over a migrated temp database."
-  [f]
-  (helpers/with-test-db
-    (fn [d]
-      (let [sys {:db d
-                 :cfg (config/normalize {"database" {"path" "unused"}
-                                         "server" {"base-url" base-url}})
-                 :live (live/live)}]
-        (try
-          (f (core/handler sys) sys)
-          (finally
-            (live/stop! (:live sys))))))))
+  "Call (f handler sys) with the full app handler over a migrated temp database, with the
+  sections of ini added to its config."
+  ([f] (with-app {} f))
+  ([ini f]
+   (helpers/with-test-db
+     (fn [d]
+       (let [sys {:db d
+                  :cfg (config/normalize (merge {"database" {"path" "unused"}
+                                                 "server" {"base-url" base-url}}
+                                                ini))
+                  :live (live/live)}]
+         (try
+           (f (core/handler sys) sys)
+           (finally
+             (live/stop! (:live sys)))))))))
 
 
 (defn- request
@@ -374,3 +377,48 @@
         (is (= 100 (count (re-seq #"data-emoji=" body))) "up to five pages")
         (is (= 5 (count (re-seq #"class=\"emoji-page\"" body))))
         (is (str/includes? body "emoji-pager"))))))
+
+
+(deftest the-picker-suggests-emoji-for-the-title
+  (with-app
+    (fn [h _]
+      (let [body (:body (request h :get "/emoji?q=&title=Walk%20the%20dog"))]
+        (is (re-find #"(?s)emoji-suggestions.*data-emoji=\"🐕\".*emoji-pages" body) "before the other results"))
+      (is (not (str/includes? (:body (request h :get "/emoji?q=grapes&title=Walk%20the%20dog")) "emoji-suggestions"))
+          "a search shows only its matches")
+      (is (not (str/includes? (:body (request h :get "/emoji?q=&title=Miscellaneous")) "emoji-suggestions"))))))
+
+
+(defn- icons-of
+  "The icons of a plan, its section and its two tasks, and of a list, its section and its two
+  tasks, created with titles that suggest icons. The second task of each has an icon already."
+  [auto-set]
+  (let [icons (atom nil)]
+    (with-app
+      {"icons" {"auto" auto-set}}
+      (fn [h {:keys [db]}]
+        (request h :post "/plans" {:title "Camping" :icon ""})
+        (request h :post "/plans/1/sections" {:title "Groceries"})
+        (request h :post "/plans/1/tasks" {:title "Buy milk"})
+        (request h :post "/plans/1/tasks" {:title "Buy milk" :icon "🐄"})
+        (request h :post "/lists" {:title "Laundry" :icon ""})
+        (request h :post "/lists/1/sections" {:title "Bathroom"})
+        (request h :post "/lists/1/tasks" {:title "Walk the dog"})
+        (request h :post "/lists/1/tasks" {:title "Walk the dog" :icon "🐩"})
+        (request h :put "/plan-tasks/2" {:title "Buy bread" :icon ""})
+        (reset! icons (into {}
+                            (map (fn [table]
+                                   [table (mapv :icon (db/q db [(str "SELECT icon FROM " table " ORDER BY id")]))]))
+                            ["plan" "plan_section" "plan_task" "list" "list_section" "task"]))))
+    @icons))
+
+
+(deftest new-entities-get-an-icon-that-suits-their-title
+  (is (= {"plan" ["⛺"] "plan_section" ["🛒"] "plan_task" ["🥛" nil]
+          "list" ["🧺"] "list_section" ["🛁"] "task" ["🐕" "🐩"]}
+         (icons-of "true"))
+      "unless they have one, and clearing it later leaves it cleared")
+  (is (= {"plan" [nil] "plan_section" [nil] "plan_task" [nil nil]
+          "list" [nil] "list_section" [nil] "task" [nil "🐩"]}
+         (icons-of "false"))
+      "unless configured not to"))

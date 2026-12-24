@@ -221,7 +221,7 @@
   [req]
   (mutate req "new-plan-errors"
           (fn [tx user params]
-            (-> (plans/create-plan! tx user (merge {:title nil} (entity-attrs params [:title :description :icon])))
+            (-> (plans/create-plan! tx user (web/with-auto-icon req (merge {:title nil} (entity-attrs params [:title :description :icon]))))
                 (web/plan-path (:title params))))
           #(web/created-response req %)))
 
@@ -247,7 +247,8 @@
   (let [id (:id params)]
     (mutate req (str "new-plan-section-" id "-errors")
             (fn [tx user body]
-              (plans/create-section! tx user (assoc (merge {:title nil} (entity-attrs body [:title :icon])) :plan-id id))))))
+              (plans/create-section! tx user (assoc (web/with-auto-icon req (merge {:title nil} (entity-attrs body [:title :icon])))
+                                                    :plan-id id))))))
 
 
 (defn update-section
@@ -273,8 +274,8 @@
             (fn [tx user body]
               (let [section (web/parse-id (:section body))]
                 (web/with-errors-id (str "new-plan-task-" id (when section (str "-" section)) "-errors")
-                  #(plans/create-plan-task! tx user (assoc (merge {:title nil}
-                                                                  (select-keys body [:title :description :icon]))
+                  #(plans/create-plan-task! tx user (assoc (web/with-auto-icon req (merge {:title nil}
+                                                                                          (select-keys body [:title :description :icon])))
                                                            :plan-id id :section-id section)))))
             (web/create-task-response req))))
 

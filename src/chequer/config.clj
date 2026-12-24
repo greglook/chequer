@@ -64,6 +64,15 @@
     (* (parse-long n) (duration-units unit))))
 
 
+(defn- parse-boolean-setting
+  "Parse a setting that is true or false."
+  [s]
+  (case (str/lower-case s)
+    "true" true
+    "false" false
+    (throw (ex-info (str "Invalid setting (expected true or false): " s) {:setting s}))))
+
+
 (defn- url-host
   "Format host for use in a URL, bracketing IPv6 literals."
   [host]
@@ -79,6 +88,7 @@
               :base-url (get-ini "server" "base-url" (str "http://" (url-host host) ":" port))
               :time-zone (get-ini "server" "time-zone" "UTC")}
      :database {:path (get-ini "database" "path" "chequer.db")}
+     :icons {:auto? (parse-boolean-setting (get-ini "icons" "auto" "true"))}
      :auth {:mode (keyword (get-ini "auth" "mode" "single"))
             :single {:name (get-ini "auth.single" "name" "owner")
                      :title (get-ini "auth.single" "title" "Owner")}
@@ -136,6 +146,7 @@
   [:map
    [:server Server]
    [:database [:map [:path NonBlank]]]
+   [:icons [:map [:auto? :boolean]]]
    [:auth [:multi {:dispatch :mode}
            [:single (auth-schema :single)]
            [:proxy (auth-schema :proxy)]

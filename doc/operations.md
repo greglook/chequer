@@ -91,6 +91,7 @@ them all with their defaults.
 |                 | `base-url`        | `http://<listen>`        | Public URL of the app. Used for the OIDC redirect URI and the CSRF origin check. |
 |                 | `time-zone`       | `UTC`                    | Time zone for display when the browser doesn't report one. |
 | `[database]`    | `path`            | `chequer.db`             | Path to the SQLite database file. Created if missing. |
+| `[icons]`       | `auto`            | `true`                   | Whether a new plan, list, section, or task created without an icon gets one that suits its title: `true` or `false`. |
 | `[auth]`        | `mode`            | `single`                 | One of `single`, `proxy`, or `oidc`. |
 | `[auth.single]` | `name`            | `owner`                  | Handle of the owner user. |
 |                 | `title`           | `Owner`                  | Display name of the owner user. |

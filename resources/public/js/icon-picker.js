@@ -3,7 +3,8 @@
 // The layout renders one #icon-picker, outside the live content, and each icon field is just
 // an input and a button inside a .icon-field. Clicking the button opens the picker next to
 // the input, with an empty search, and its search box gets an icon-picker-open event, on
-// which Datastar fetches the results. Picking an emoji fills the input and closes the
+// which Datastar fetches the results, starting with suggestions for the title in the same
+// form, as it is by then. Picking an emoji fills the input and closes the
 // picker; so does Enter in the search box, with the first result. Clear icon empties the
 // input. Escape, the button again, or a click outside the picker closes it, and all but the
 // last return the focus to the button, not the input, whose focus would bring up a phone's
@@ -71,6 +72,8 @@
     place();
     var s = search();
     s.value = '';
+    var title = el.form && el.form.elements.title;
+    s.dataset.forTitle = title ? title.value : '';
     s.focus();
     s.dispatchEvent(new CustomEvent('icon-picker-open'));
   }

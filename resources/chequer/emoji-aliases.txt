@@ -11,6 +11,9 @@
 🥩	butcher
 🥛	dairy
 🍞	bakery
+🧀	cheese
+🍚	rice
+☕	coffee
 🥫	pantry | canned goods | cans
 🧊	frozen | freezer
 🧂	spices | seasoning
@@ -53,14 +56,16 @@
 💼	work | job | business
 👥	meeting | meetings
 📞	call | phone call
+📧	email | emails
 ✉️	mail | letter | letters
-🧾	bills | bill | taxes | tax | expenses | budget
+🧾	bills | bill | invoice | invoices | taxes | tax | expenses | budget
 💳	payment | subscription | subscriptions
 👛	wallet
 🛡️	insurance | protection
 🔒	security | password | passwords
 
 # Travel
+🚰	water bottle | water bottles
 ✈️	plane | flight | flights | travel
 🏝️	vacation | holiday | holidays | getaway
 🧳	packing | trip | suitcase | suitcases
@@ -68,7 +73,7 @@
 🚗	car | cars | drive | garage | car wash
 🛣️	road trip
 ⛽	gas | petrol | oil change
-⛺	camping | campsite
+⛺	camping | campsite | sleeping bag
 🥾	hiking | hike | trail
 🔦	flashlight | torch
 🛶	kayak | kayaking | paddling
@@ -86,8 +91,9 @@
 👪	family
 
 # Fun and gadgets
+👕	shirt | shirts
 🎁	gifts | presents | present
-🎉	celebration | celebrate
+🎉	party | parties | celebration | celebrate
 📚	books | reading | study | studying | library
 🎮	games | gaming
 🎲	board games | board game

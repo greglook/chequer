@@ -729,6 +729,19 @@ form.edit > button {
   min-height: 2.5rem;
 }
 
+/* The row of emoji that suit the title, set apart from the results after it. */
+.emoji-suggestions {
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.emoji-suggestions p {
+  margin: 0 0.25rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 550;
+}
+
 /* Pages of results side by side, swiped through or paged by the pager's buttons, one at a
  * time. Each is as tall as the fullest, so a short last page doesn't move the pager. */
 .emoji-pages {
@@ -747,13 +760,18 @@ form.edit > button {
   flex: 0 0 100%;
   scroll-snap-align: start;
   scroll-snap-stop: always;
+}
+
+.emoji-page,
+.emoji-row {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   align-content: start;
   gap: 0.125rem;
 }
 
-.emoji-page button {
+.emoji-page button,
+.emoji-row button {
   font-size: 1.5rem;
   min-height: 2.75rem;
   padding: 0;
