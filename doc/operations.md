@@ -119,10 +119,18 @@ Chequer doesn't manage passwords. All users can see and edit everything except
 each other's private plans and lists; otherwise, users exist for attribution in
 history. Pick one of three modes with `[auth] mode`.
 
+Private plans and lists are hidden from other users of the app, not from whoever
+runs it: they're stored unencrypted in the database and its backups.
+
+Each mode identifies users differently, so changing the mode, or the OIDC issuer,
+gives everyone a new user. Nobody can then see the private plans and lists made
+by the old ones, so have their owners make them public first.
+
 ### Single user
 
 Everyone who reaches the app acts as the owner set in `[auth.single]`. There's
-no login. Use this mode for a personal instance on a trusted network, or behind
+no login. Since everyone is the same user, private plans and lists aren't hidden
+from anyone. Use this mode for a personal instance on a trusted network, or behind
 a proxy that handles auth when you don't need multiple users.
 
 ```ini

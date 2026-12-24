@@ -2,6 +2,11 @@
 
 Chequer is a checklist app that provides a simple way to manage and track lists of tasks that need to be completed.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="doc/img/list-dark.webp">
+  <img src="doc/img/list-light.webp" width="700" alt="A camping trip list with completed, pending and skipped tasks in sections. One task is expanded to show its due date, assignee and description.">
+</picture>
+
 - **Plans** are reusable patterns of tasks, such as a packing list or a house-cleaning routine, optionally
   arranged into sections.
 - **Lists** hold the tasks you actually check off. Start one blank or from one or more plans; plans are merged
@@ -11,11 +16,32 @@ Chequer is a checklist app that provides a simple way to manage and track lists 
   private one public later, but not the reverse.
 - Every page updates live for everyone viewing it, and every change is recorded in a per-plan and per-list
   history.
+- Plans, lists, sections, and tasks can each have an emoji icon. New ones get an icon that suits their title when
+  there's a good match, and a searchable picker suggests others.
 - Full-text search covers plans, lists, and tasks.
 
 Chequer runs as a single binary with a SQLite database. It's written in [Jolt](https://github.com/jolt-lang/jolt),
 a dialect of Clojure, with server-rendered HTML and [Datastar](https://data-star.dev/), so there's no frontend
 build.
+
+
+## Screenshots
+
+The list index shows progress and what's due next. Private lists are marked, and only you can see them.
+
+<img src="doc/img/lists.webp" width="700" alt="The list index, with each list's icon, due date and progress bar, one marked private and one done.">
+
+Plans hold the tasks you do again and again, arranged into sections.
+
+<img src="doc/img/plan.webp" width="700" alt="A camping trip plan with a description, tasks and a button to start a list from it.">
+
+Start a list from any number of plans, merged in the order you choose, and make it private if you like.
+
+<img src="doc/img/new-list.webp" width="700" alt="The new list form, with the private box checked and two of the plans selected.">
+
+The icon picker suggests emoji that suit the title, and it all works on a phone too.
+
+<img src="doc/img/icon-picker.webp" width="400" alt="The emoji picker open on a new plan called Pack for the beach, suggesting a beach umbrella first."> <img src="doc/img/phone.webp" width="280" alt="A private list on a phone, with its menu open to archive it, make it public or delete it.">
 
 
 ## Quick Start

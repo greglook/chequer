@@ -59,7 +59,9 @@ list never changes that list.
   independent sequences.
 - **Text:** titles are short single-line plain text. Descriptions support
   markdown and are sanitized when rendered to HTML.
-- **Icons:** a single emoji. The icon picker suggests ones that suit the title.
+- **Icons:** a single emoji, typed in or chosen from a picker opened by the
+  button beside the field. The picker searches emoji by name and keyword, and
+  until you search, suggests ones that suit the title.
   Unless configured not to, creating an entity without an icon gives it the
   best suggestion, if that matches the title well. Changing a title later never
   changes the icon, and a task or section copied from a plan keeps the plan's
@@ -271,7 +273,7 @@ Events have the following properties:
 - `:event/entity-id` (required) the numeric identifier of the entity acted upon
 - `:event/plan` (optional) the id of the plan the entity belongs to, for plan-side events
 - `:event/list` (optional) the id of the list the entity belongs to, for list-side events
-- `:event/action` (required) a keyword denoting the action taken, e.g. `:create`, `:update`, `:delete`, `:complete`, `:skip`, `:add-plan`, `:archive`, etc.
+- `:event/action` (required) a keyword denoting the action taken, e.g. `:create`, `:update`, `:delete`, `:complete`, `:skip`, `:add-plan`, `:archive`, `:publish`, etc.
 - `:event/data` EDN map of structured details, e.g. changed fields with old and new values, or the plan added
 - `:event/message` a longer message describing what action took place
 

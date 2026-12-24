@@ -90,8 +90,10 @@ the search keywords in its CLDR project. To update it for a new Unicode release,
 bin/build update-emoji
 ```
 
-When an everyday word doesn't find a fitting emoji, add it to `resources/chequer/emoji-aliases.txt`, which is
-edited by hand.
+The same names and keywords decide which emoji are suggested for a title, and which one a new plan, list, section, or
+task gets when it's created without an icon. When an everyday word doesn't find or suggest a fitting emoji, add it to
+`resources/chequer/emoji-aliases.txt`, which is edited by hand. An alias counts as a sure match, so it can also be
+chosen as an icon automatically.
 
 ## Building
 
