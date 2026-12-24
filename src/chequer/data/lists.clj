@@ -2,6 +2,7 @@
   "Lists, list sections and tasks: validation, mutations (each logged as events), task states and
   derived values."
   (:require
+    [chequer.access :as access]
     [chequer.data.plans :as plans]
     [chequer.db :as db]
     [chequer.event :as event]
@@ -45,6 +46,7 @@
    :list/title (:title r)
    :list/description (:description r)
    :list/icon (:icon r)
+   :list/private? (= 1 (:private r))
    :list/due-at (:due_at r)
    :list/archived-at (:archived_at r)
    :list/created-at (:created_at r)
@@ -105,7 +107,7 @@
   merged with (annotate tx changes) when given. Returns the changes. Writes nothing when no
   value changes."
   [tx user {:keys [table schemas entity-type list-id-of part-of stamped? annotate]} {:keys [id] :as attrs}]
-  (let [old (plans/fetch-existing tx table id)
+  (let [old (plans/fetch-existing tx user table id)
         v (plans/clean schemas attrs)
         changes (event/diff old v (keys v))
         lid (list-id-of old)]
@@ -128,11 +130,13 @@
 ;; ## Lists
 
 (defn create-list!
-  "Create a list from {:title :description :icon :due_at} and return its id."
+  "Create a list from {:title :description :icon :due_at :private} and return its id. When
+  :private is true, only user can see it."
   [tx user attrs]
   (let [v (plans/clean list-schemas (merge {:title nil} attrs))
         now (time/now-ms)
         id (db/insert! tx :list (assoc v
+                                       :private (if (:private attrs) 1 0)
                                        :created_at now :created_by (:id user)
                                        :updated_at now :updated_by (:id user)))]
     (record! tx user "list" id id :create {:title (:title v)})
@@ -151,11 +155,22 @@
   nil)
 
 
+(defn publish-list!
+  "Make list {:id} visible to everyone, for good. Publishing a public list does nothing."
+  [tx user {:keys [id]}]
+  (when (= 1 (:private (plans/fetch-existing tx user "list" id)))
+    (plans/update-row! tx "list" id {:private 0 :updated_at (time/now-ms) :updated_by (:id user)})
+    (record! tx user "list" id id :publish nil)
+    (touch-list! id :header)
+    (db/touch! [:lists]))
+  nil)
+
+
 (defn delete-list!
   "Delete list {:id}, with its sections and tasks. Deleting a missing list does nothing."
   [tx user {:keys [id]}]
-  (when-let [old (plans/fetch-row tx "list" id)]
-    (record! tx user "list" id id :delete {:title (:title old)})
+  (when-let [old (plans/fetch-visible tx user "list" id)]
+    (record! tx user "list" id id :delete (plans/deleted-data old))
     (jdbc/execute! tx ["DELETE FROM list WHERE id = ?" id])
     (touch-list! id :header :structure)
     (db/touch! [:lists]))
@@ -164,7 +179,7 @@
 
 (defn- set-archived!
   [tx user id archived-at action]
-  (let [old (plans/fetch-existing tx "list" id)]
+  (let [old (plans/fetch-existing tx user "list" id)]
     (when (not= (nil? archived-at) (nil? (:archived_at old)))
       (plans/update-row! tx "list" id {:archived_at archived-at
                                        :updated_at (time/now-ms) :updated_by (:id user)})
@@ -192,7 +207,7 @@
   "Create a section in list :list-id from {:title :icon}, appended after the others. :source-id,
   if given, is the plan section it was copied from. Returns its id."
   [tx user {:keys [list-id source-id] :as attrs}]
-  (plans/fetch-existing tx "list" list-id)
+  (plans/fetch-existing tx user "list" list-id)
   (let [v (plans/clean section-schemas (merge {:title nil} attrs))
         id (db/insert! tx :list_section (assoc v
                                                :list_id list-id
@@ -215,7 +230,7 @@
 (defn delete-section!
   "Delete section {:id} and its tasks, logging a :delete event for each. A missing section does nothing."
   [tx user {:keys [id]}]
-  (when-let [{lid :list_id :as old} (plans/fetch-row tx "list_section" id)]
+  (when-let [{lid :list_id :as old} (plans/fetch-visible tx user "list_section" id)]
     (doseq [t (jdbc/fetch tx ["SELECT id, title FROM task WHERE section_id = ? ORDER BY rank, id" id])]
       (record! tx user "task" (:id t) lid :delete {:title (:title t)}))
     (record! tx user "list.section" id lid :delete {:title (:title old)})
@@ -226,10 +241,10 @@
 
 (defn move-section!
   "Move section {:id} one place in {:direction :up|:down}."
-  [tx _user {:keys [id] :as attrs}]
+  [tx user {:keys [id] :as attrs}]
   (move-entity! tx {:table "list_section"
                     :scope-sql (fn [g] ["list_id = ?" (:list_id g)])}
-                attrs (plans/fetch-existing tx "list_section" id)))
+                attrs (plans/fetch-existing tx user "list_section" id)))
 
 
 ;; ## Tasks
@@ -239,7 +254,7 @@
   attributes, appended after its siblings. :source-id, if given, is the plan task it was
   copied from. Returns its id."
   [tx user {:keys [list-id section-id source-id] :as attrs}]
-  (plans/fetch-existing tx "list" list-id)
+  (plans/fetch-existing tx user "list" list-id)
   (let [v (plans/clean task-schemas (merge {:title nil} attrs))
         now (time/now-ms)
         id (db/insert! tx :task
@@ -277,7 +292,7 @@
 (defn delete-task!
   "Delete task {:id}. A missing task does nothing."
   [tx user {:keys [id]}]
-  (when-let [{lid :list_id :as old} (plans/fetch-row tx "task" id)]
+  (when-let [{lid :list_id :as old} (plans/fetch-visible tx user "task" id)]
     (record! tx user "task" id lid :delete {:title (:title old)})
     (jdbc/execute! tx ["DELETE FROM task WHERE id = ?" id])
     (touch-list! lid :header :structure))
@@ -302,22 +317,22 @@
 (defn delete-completed-tasks!
   "Delete the completed tasks of list {:id}, in every section, logging a :delete event for each."
   [tx user {:keys [id]}]
-  (plans/fetch-existing tx "list" id)
+  (plans/fetch-existing tx user "list" id)
   (delete-completed! tx user id ["list_id = ?" id]))
 
 
 (defn delete-completed-section-tasks!
   "Delete the completed tasks of list section {:id}, logging a :delete event for each."
   [tx user {:keys [id]}]
-  (let [{lid :list_id} (plans/fetch-existing tx "list_section" id)]
+  (let [{lid :list_id} (plans/fetch-existing tx user "list_section" id)]
     (delete-completed! tx user lid ["section_id = ?" id])))
 
 
 (defn place-task!
   "Move task {:id} into section :section-id (nil for none) of its list, just before task
   :before of that section (or last, when nil)."
-  [tx _user attrs]
-  (let [{lid :list_id} (plans/place-in-section! tx {:table "task" :section-table "list_section" :parent-col :list_id} attrs)]
+  [tx user attrs]
+  (let [{lid :list_id} (plans/place-in-section! tx user {:table "task" :section-table "list_section" :parent-col :list_id} attrs)]
     (touch-list! lid :structure))
   nil)
 
@@ -337,7 +352,7 @@
   [tx user {:keys [id state]}]
   (when-not (states state)
     (throw (ex-info "Invalid attributes" {:type :chequer/invalid :errors {:state "is not a task state"}})))
-  (let [{old-state :state lid :list_id} (plans/fetch-existing tx "task" id)]
+  (let [{old-state :state lid :list_id} (plans/fetch-existing tx user "task" id)]
     (when (not= old-state (name state))
       (plans/update-row! tx "task" id (assoc (state-transition state user (time/now-ms))
                                              :updated_at (time/now-ms) :updated_by (:id user)))
@@ -367,6 +382,8 @@
 
 
 ;; ## Reads
+;;
+;; The load functions don't check who's asking. Pages do, once, with access/visible?.
 
 (defn load-task
   "Task id, or nil."
@@ -405,9 +422,9 @@
 
 
 (defn list-summary
-  "Every list, active and archived, as {:list l :counts {state n} :done? bool :next-due instant},
+  "Every list user-id can see, active and archived, as {:list l :counts {state n} :done? bool :next-due instant},
   where next-due is the earliest due-at among its open tasks."
-  [db]
+  [db user-id]
   (let [tasks (group-by :list_id (db/q db ["SELECT list_id, state, due_at FROM task"]))]
     (mapv (fn [l]
             (let [ts (map (fn [t] {:task/state (keyword (:state t)) :task/due-at (:due_at t)})
@@ -416,4 +433,4 @@
                :counts (merge (zipmap states (repeat 0)) (frequencies (map :task/state ts)))
                :done? (list-done? ts)
                :next-due (some->> (seq (keep :task/due-at (filter open? ts))) (apply min))}))
-          (db/q db ["SELECT * FROM list ORDER BY id"]))))
+          (db/q db [(str "SELECT * FROM list l WHERE " (access/visible-sql "l") " ORDER BY id") user-id]))))

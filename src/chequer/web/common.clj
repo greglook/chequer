@@ -360,13 +360,6 @@
    icon])
 
 
-(defn history-icon-link
-  "A link to path's history page, showing a clock icon."
-  [path]
-  [:a.icon-button {:href (str path "/history") :title "History" :aria-label "History"}
-   history-icon])
-
-
 (defn edit-icon-button
   "A button toggling signal, showing a pencil icon."
   [signal]
@@ -402,12 +395,6 @@
    [:button (merge {:type "button" :data-on:click click} attrs) icon label]))
 
 
-(defn edit-menu-item
-  "A menu item toggling signal, which closes its menu."
-  [signal]
-  (menu-button pencil-icon "Edit" (str "$" signal " = !$" signal "; el.closest('details').open = false")))
-
-
 (defn history-menu-item
   "A menu item linking to path's history page."
   [path]
@@ -418,13 +405,6 @@
   "A red menu item running a DELETE of path once question is confirmed."
   [question path]
   (menu-button trash-icon "Delete" (confirmed question (str "@delete('" path "')")) {:class "danger"}))
-
-
-(defn fold
-  "Menu item el, marked as one that repeats a control shown outside the menu, so that it
-  shows only when CSS folds that control away."
-  [[tag attrs & body]]
-  (into [tag (update attrs :class #(str/trim (str % " folded")))] body))
 
 
 (defn escape-expr
@@ -450,6 +430,48 @@
                      :data-effect (str "$_focusEdit === '" signal "' && ($_focusEdit = '', "
                                        "requestAnimationFrame(() => el.elements.title?.focus()))")}]
         body))
+
+
+;; ## Private plans and lists
+
+(def ^:private lock-icon
+  (raw (str "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\">"
+            "<path d=\"M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4\"/></svg>")))
+
+
+(def private-badge
+  "Marks a private plan or list wherever it's shown among others."
+  [:span.badge.private {:title "Only you can see this"} lock-icon "private"])
+
+
+(defn private-field
+  "The checkbox of a new plan or list, kind, that makes it private."
+  [kind checked?]
+  [:label.checkbox
+   [:input {:type "checkbox" :name "private" :value "1" :checked checked?}]
+   (str "Private: only you can see this " kind " until you make it public")])
+
+
+(defn private-param
+  "Whether body has the private-field checked, as the {:private bool} of a new plan or list."
+  [body]
+  {:private (not (str/blank? (:private body)))})
+
+
+(def ^:private globe-icon
+  (raw (str "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\">"
+            "<circle cx=\"12\" cy=\"12\" r=\"9\"/>"
+            "<path d=\"M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18\"/></svg>")))
+
+
+(defn publish-menu-item
+  "A red menu item making the private plan or list, kind, at path public once confirmed."
+  [kind path]
+  (menu-button globe-icon "Make public"
+               (confirmed (str "Make this " kind " public? Everyone will be able to see and edit it, and see "
+                               "its full history. This cannot be undone.")
+                          (str "@post('" path "/publish')"))
+               {:class "danger"}))
 
 
 ;; ## Collapsible sections
@@ -503,17 +525,34 @@
             "<path d=\"M7 9l5-5 5 5M7 15l5 5 5-5\"/></svg>")))
 
 
-(defn collapse-all-buttons
-  "Icon buttons, for the header of owner, that collapse or expand all of its sections and
-  remember that in this browser. Only one list or plan is on a page, so every collapse
-  signal is one of its sections."
-  [owner]
-  (letfn [(set-all
-            [collapsed]
-            (str "@setAll(" collapsed ", {include: /^_collapsed_/}); "
-                 "chequerCollapse.setAll('" owner "', " collapsed ")"))]
-    (list (icon-button collapse-all-icon "Collapse all sections" (set-all true))
-          (icon-button expand-all-icon "Expand all sections" (set-all false)))))
+(defn- set-all-collapsed
+  "The expression collapsing or expanding all the sections of owner and remembering that in
+  this browser. Only one list or plan is on a page, so every collapse signal is one of its
+  sections."
+  [owner collapsed?]
+  (str "@setAll(" collapsed? ", {include: /^_collapsed_/}); "
+       "chequerCollapse.setAll('" owner "', " collapsed? ")"))
+
+
+;; ## Header actions
+
+(defn header-actions
+  "The icon buttons in the header of owner, a list or plan like \"list-5\", that collapse and
+  expand its sections and toggle signal to edit it, and its more-menu of items. On narrow
+  screens the buttons fold into the menu, whose .folded items repeat them."
+  [owner signal & items]
+  (letfn [(folded
+            [icon label click]
+            (menu-button icon label (str click "; el.closest('details').open = false") {:class "folded"}))]
+    (list [:span.header-actions
+           (icon-button collapse-all-icon "Collapse sections" (set-all-collapsed owner true))
+           (icon-button expand-all-icon "Expand sections" (set-all-collapsed owner false))
+           (edit-icon-button signal)]
+          (apply more-menu
+                 (folded collapse-all-icon "Collapse sections" (set-all-collapsed owner true))
+                 (folded expand-all-icon "Expand sections" (set-all-collapsed owner false))
+                 (folded pencil-icon "Edit" (str "$" signal " = !$" signal))
+                 items))))
 
 
 (def prune-collapsed

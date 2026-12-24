@@ -421,13 +421,10 @@ button.danger:hover {
 }
 
 /* Square buttons and links showing a stroked icon instead of a label. */
-a.icon-button,
 button.icon-button {
   padding: 0;
   min-width: 2rem;
 }
-
-a.icon-button svg,
 button.icon-button svg {
   width: 1rem;
   height: 1rem;
@@ -471,8 +468,6 @@ p.actions {
     min-height: 2.5rem;
     padding-inline: 0.8rem;
   }
-
-  a.icon-button,
   button.icon-button,
   details.menu.more > summary {
     min-width: 2.5rem;
@@ -645,6 +640,13 @@ label {
   font-size: 0.8125rem;
   font-weight: 550;
   color: var(--muted);
+}
+
+label.checkbox {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.6rem;
+  cursor: pointer;
 }
 
 /* Full-page forms: new list, new plan. */
@@ -896,6 +898,24 @@ ul.errors:empty {
   color: var(--info);
 }
 
+.badge.private {
+  background: var(--accent-soft);
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.badge.private svg {
+  width: 1.1em;
+  height: 1.1em;
+  margin-right: 0.35em;
+  vertical-align: -0.15em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .due,
 .summary {
   color: var(--muted);
@@ -903,7 +923,8 @@ ul.errors:empty {
 }
 
 .due .badge {
-  margin-left: 0.3rem;
+  margin-left: 0;
+  margin-right: 0.4rem;
 }
 
 progress {
@@ -968,71 +989,54 @@ progress::-moz-progress-bar {
 }
 
 /* Push the icon buttons to the right, after the labelled controls. */
-.list-header > .controls > :not(.icon-button) + .icon-button,
-.plan-header > .controls > :not(.icon-button) + .icon-button {
+.list-header > .controls > .header-actions,
+.plan-header > .controls > .header-actions {
+  display: flex;
+  align-items: center;
+  gap: inherit;
   margin-left: auto;
 }
 
-/* The edit, history, archive and delete buttons, which move into the triple-dot menu when
-   the row would wrap. The query widths are each row's measured width, at 16px text, with
-   a little to spare. A list's menu always shows, for its own items, and its .folded items
-   repeat the buttons, showing only once they've moved. */
-.list-header > .controls > .header-actions,
-.plan-header > .controls > .header-actions {
-  display: contents;
+/* The header's icon buttons fold into the triple-dot menu, as its .folded items, when the
+   row would wrap. The query widths are the wider of the list's and plan's measured widths,
+   at 16px text, with a little to spare. */
+.list-header > .controls,
+.plan-header > .controls {
+  container: header-controls / inline-size;
 }
 
-.plan-header > .controls > details.more,
-.list-header .menu-items > .folded {
+.menu-items > .folded {
   display: none;
 }
 
-.list-header > .controls {
-  container: list-controls / inline-size;
-}
-
-.plan-header > .controls {
-  container: plan-controls / inline-size;
-}
-
-@container list-controls (max-width: 27rem) {
-  .list-header > .controls > .header-actions {
-    display: none;
-  }
-
-  .list-header .menu-items > .folded {
-    display: inline-flex;
-  }
-}
-
-@container plan-controls (max-width: 24rem) {
+@container header-controls (max-width: 22.5rem) {
+  .list-header > .controls > .header-actions,
   .plan-header > .controls > .header-actions {
     display: none;
   }
 
-  .plan-header > .controls > details.more {
-    display: inline-block;
+  .controls > .header-actions + details.more {
+    margin-left: auto;
+  }
+
+  .menu-items > .folded {
+    display: inline-flex;
   }
 }
 
 @media (pointer: coarse) {
-  @container list-controls (max-width: 30rem) {
-    .list-header > .controls > .header-actions {
-      display: none;
-    }
-
-    .list-header .menu-items > .folded {
-      display: inline-flex;
-    }
-  }
-
-  @container plan-controls (max-width: 26.5rem) {
+  @container header-controls (max-width: 25.5rem) {
+    .list-header > .controls > .header-actions,
     .plan-header > .controls > .header-actions {
       display: none;
     }
 
-    .plan-header > .controls > details.more {
-      display: inline-block;
+    .controls > .header-actions + details.more {
+      margin-left: auto;
+    }
+
+    .menu-items > .folded {
+      display: inline-flex;
     }
   }
 }
@@ -1143,7 +1147,6 @@ ul.plan-tasks:empty {
 .task .row,
 .plan-task .row {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   column-gap: 0.6rem;
   row-gap: 0.25rem;
@@ -1165,11 +1168,25 @@ ul.plan-tasks:empty {
   margin-left: auto;
 }
 
-/* The assignee's badge sits at the right, just before the controls. */
+/* The due date and the assignee's badge sit at the right, just before the controls. Only
+   the first of them takes the free space. */
+.task .row > .due,
 .task .row > .user-badge {
   margin-left: auto;
 }
 
+/* Only the title gives up width, wrapping, when the row is full. */
+.task .row > .due,
+.task .row > .badge,
+.task .row > .has-description,
+.task .row > .controls,
+.plan-task .row > .has-description,
+.plan-task .row > .controls {
+  flex: none;
+}
+
+.task .row > .due + .user-badge,
+.task .row > .due + .controls,
 .task .row > .user-badge + .controls {
   margin-left: 0;
 }
@@ -1406,6 +1423,11 @@ ul.lists li .title {
   flex: 1 1 auto;
   min-width: 0;
   font-weight: 550;
+}
+
+/* Keeps the counts lined up on the right even when a row's labels wrap. */
+ul.lists li .summary {
+  margin-left: auto;
 }
 
 ul.lists li progress {
@@ -1686,11 +1708,18 @@ ol.results {
   }
 
   /* The title takes the row's spare width and wraps within it, so the controls stay
-     on the title's line. */
+     on the title's line. When that would squeeze it too much, what's after it moves to a
+     second line, at the right. */
+  .task .row,
+  .plan-task .row {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
   .task .row > .title,
   .plan-task .row > .title {
     flex: 1 1 0;
-    min-width: 0;
+    min-width: 6rem;
   }
 
   form.edit {

@@ -123,8 +123,11 @@
               "a section starts collapsed or not by what the browser stored for its list")
           (is (str/includes? body (str "chequerCollapse.setAll(&#39;list-" lid "&#39;, true)"))
               "the header collapses all sections")
-          (is (str/includes? body "class=\"header-actions\"") "the header's icon buttons fold into a menu when narrow")
-          (is (str/includes? body "el.closest(&#39;details&#39;).open = false") "the menu's edit item closes the menu")
+          (is (= 3 (count (re-seq #"class=\"folded\"" body)))
+              "collapse, expand and edit are in the menu too, for narrow screens")
+          (is (= 1 (count (re-seq (re-pattern (str "/lists/" lid "/history")) body))) "history is only in the menu")
+          (is (= 1 (count (re-seq (re-pattern (str "/lists/" lid "/archive")) body))) "archive is only in the menu")
+          (is (= 1 (count (re-seq #"Delete this list" body))) "delete is only in the menu")
           (is (str/includes? body "0 of 3 done"))
           (is (< (str/index-of body "Passport") (str/index-of body "Clothes")) "unsectioned tasks come first"))
         (is (= 404 (:status (request h :get "/lists/999"))))))))
@@ -424,8 +427,7 @@
             page #(:body (request h :get (str "/lists/" lid)))
             titles #(mapv :title (db/q d ["SELECT title FROM task ORDER BY id"]))]
         (testing "with nothing checked, the menu items are disabled"
-          (is (= 2 (count (re-seq #"<button[^>]*disabled[^>]*title=\"There are no completed tasks\"" (page)))))
-          (is (str/includes? (page) "class=\"folded\"")))
+          (is (= 2 (count (re-seq #"<button[^>]*disabled[^>]*title=\"There are no completed tasks\"" (page))))))
         (doseq [id [a b c]]
           (request h :post (str "/tasks/" id "/state?to=completed")))
         (testing "the confirmations count the completed tasks"

@@ -53,7 +53,7 @@
     (fn [d u]
       (let [{pid :result topics :topics} (tx! d #(plans/create-plan! % u {:title " Packing " :description "" :icon "🧳"}))]
         (is (= #{[:plan pid] [:plan pid :header] [:plan pid :structure] [:plans]} topics))
-        (is (= {:plan/id pid :plan/title "Packing" :plan/description nil :plan/icon "🧳"
+        (is (= {:plan/id pid :plan/title "Packing" :plan/description nil :plan/icon "🧳" :plan/private? false
                 :plan/created-at 1000 :plan/created-by (:id u) :plan/updated-at 1000 :plan/updated-by (:id u)}
                (:plan (helpers/load-plan d pid))))
         (binding [time/*now-ms* (constantly 2000)]
@@ -200,7 +200,7 @@
     (fn [d u]
       (tx! d #(plans/create-plan! % u {:title "b"}))
       (tx! d #(plans/create-plan! % u {:title "A"}))
-      (is (= ["A" "b"] (mapv :plan/title (plans/list-plans d)))))))
+      (is (= ["A" "b"] (mapv :plan/title (plans/list-plans d (:id u))))))))
 
 
 (deftest list-plans-counts-sections-and-tasks
@@ -213,4 +213,4 @@
                  (plans/create-plan-task! tx u {:plan-id pid :section-id g :title "b"}))))
       (tx! d #(plans/create-plan! % u {:title "Q"}))
       (is (= [[1 2] [0 0]]
-             (mapv (juxt :plan/section-count :plan/task-count) (plans/list-plans d)))))))
+             (mapv (juxt :plan/section-count :plan/task-count) (plans/list-plans d (:id u))))))))

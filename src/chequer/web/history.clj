@@ -1,6 +1,7 @@
 (ns chequer.web.history
   "History pages for plans, lists and tasks, read from the event log a page at a time."
   (:require
+    [chequer.access :as access]
     [chequer.event :as event]
     [chequer.time :as time]
     [chequer.web.common :as web :refer [html html-response text-response]]
@@ -88,9 +89,10 @@
 
 (defn plan-history
   "GET /plans/:id/history: the plan's events, including its sections' and tasks'."
-  [{:chequer/keys [db] :keys [params] :as req}]
+  [{:chequer/keys [db user] :keys [params] :as req}]
   (let [id (:id params)]
-    (if-let [title (entity-title db "plan" id)]
+    (if-let [title (when (access/visible? db (:id user) "plan" id)
+                     (entity-title db "plan" id))]
       (handle #(history-response req {:heading title
                                       :back [(web/plan-path id title) "Back to plan"]
                                       :fetch-events (fn [opts] (event/plan-history db id opts))}))
@@ -99,9 +101,10 @@
 
 (defn list-history
   "GET /lists/:id/history: the list's events, including its sections' and tasks'."
-  [{:chequer/keys [db] :keys [params] :as req}]
+  [{:chequer/keys [db user] :keys [params] :as req}]
   (let [id (:id params)]
-    (if-let [title (entity-title db "list" id)]
+    (if-let [title (when (access/visible? db (:id user) "list" id)
+                     (entity-title db "list" id))]
       (handle #(history-response req {:heading title
                                       :back [(web/list-path id title) "Back to list"]
                                       :fetch-events (fn [opts] (event/list-history db id opts))}))
@@ -110,11 +113,11 @@
 
 (defn task-history
   "GET /tasks/:id/history: the task's own events."
-  [{:chequer/keys [db] :keys [params] :as req}]
+  [{:chequer/keys [db user] :keys [params] :as req}]
   (let [id (:id params)
         [newest] (event/entity-history db "task" id {:limit 1})
         list-id (:event/list newest)]
-    (if newest
+    (if (and newest (access/visible? db (:id user) "list" list-id))
       (handle #(history-response req {:heading (:event/entity-title newest)
                                       :back [(web/list-path list-id (entity-title db "list" list-id)) "Back to list"]
                                       :fetch-events (fn [opts] (event/entity-history db "task" id opts))}))

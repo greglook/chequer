@@ -2,6 +2,7 @@
   "Full-text search over plans, plan tasks, lists and tasks, using the FTS5 `search` table
   that migration 004's triggers keep in sync."
   (:require
+    [chequer.access :as access]
     [chequer.db :as db]
     [clojure.string :as str]
     [jdbc.core :as jdbc]))
@@ -93,30 +94,33 @@
    :search/owner-title (:owner_title r)
    :search/title-html (highlight-html (:title r))
    :search/snippet-html (highlight-html (:snippet r))
-   :search/archived? (= 1 (:archived r))})
+   :search/archived? (= 1 (:archived r))
+   :search/private? (= 1 (:private r))})
 
 
 (defn search
-  "Up to :limit (default 50) results for the user's input s, best first: titles weigh more
+  "Up to :limit (default 50) results in the plans and lists user-id can see for their input s, best first: titles weigh more
   than descriptions, and results in archived lists come after the rest. Each has its kind,
   entity id, owning plan or list, and its title and description snippet as HTML with the
   matches in <mark> tags."
-  ([d s] (search d s {}))
-  ([d s {:keys [limit] :or {limit 50}}]
+  ([d user-id s] (search d user-id s {}))
+  ([d user-id s {:keys [limit] :or {limit 50}}]
    (if-let [query (fts-query s)]
      (mapv row->result
            (db/q d [(str "SELECT search.kind, search.entity_id, search.owner_kind, search.owner_id, "
                          "highlight(search, 0, ?, ?) AS title, "
                          "snippet(search, 1, ?, ?, '…', " snippet-tokens ") AS snippet, "
                          "COALESCE(p.title, l.title) AS owner_title, "
-                         "l.archived_at IS NOT NULL AS archived "
+                         "l.archived_at IS NOT NULL AS archived, "
+                         "COALESCE(p.private, l.private) AS private "
                          "FROM search "
                          "LEFT JOIN plan p ON search.owner_kind = 'plan' AND p.id = search.owner_id "
                          "LEFT JOIN list l ON search.owner_kind = 'list' AND l.id = search.owner_id "
                          "WHERE search MATCH ? "
+                         "AND (" (access/visible-sql "p") " OR " (access/visible-sql "l") ") "
                          "ORDER BY bm25(search, 10.0, 1.0)"
                          " + CASE WHEN l.archived_at IS NOT NULL THEN " archived-penalty " ELSE 0 END, "
                          "search.rowid "
                          "LIMIT ?")
-                    mark-open mark-close mark-open mark-close query limit]))
+                    mark-open mark-close mark-open mark-close query user-id user-id limit]))
      [])))

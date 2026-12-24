@@ -1,6 +1,7 @@
 (ns chequer.data.plans
   "Plans, plan sections and plan tasks: validation, mutations (each logged as events) and loading."
   (:require
+    [chequer.access :as access]
     [chequer.db :as db]
     [chequer.event :as event]
     [chequer.rank :as rank]
@@ -90,6 +91,7 @@
    :plan/title (:title r)
    :plan/description (:description r)
    :plan/icon (:icon r)
+   :plan/private? (= 1 (:private r))
    :plan/created-at (:created_at r)
    :plan/created-by (:created_by r)
    :plan/updated-at (:updated_at r)
@@ -125,10 +127,21 @@
   (jdbc/fetch-one tx [(str "SELECT * FROM " table " WHERE id = ?") id]))
 
 
+(defn fetch-visible
+  "The row with id of table, one of plans, lists or their parts, or nil when there is none
+  that user can see."
+  [tx user table id]
+  (when-let [row (fetch-row tx table id)]
+    (when (access/row-visible? tx (:id user) table row)
+      row)))
+
+
 (defn fetch-existing
-  "The row of table with id, or throws ex-info {:type :chequer/not-found}."
-  [tx table id]
-  (or (fetch-row tx table id)
+  "fetch-visible, but throws ex-info {:type :chequer/not-found} instead of returning nil. Every
+  mutation finds what it changes with one of the two, so none can touch another user's
+  private plan or list."
+  [tx user table id]
+  (or (fetch-visible tx user table id)
       (throw (ex-info (str "No " table " " id) {:type :chequer/not-found :table table :id id}))))
 
 
@@ -161,11 +174,13 @@
 
 
 (defn create-plan!
-  "Create a plan from {:title :description :icon} and return its id."
+  "Create a plan from {:title :description :icon :private} and return its id. When :private is
+  true, only user can see it."
   [tx user attrs]
   (let [v (clean plan-schemas (merge {:title nil} attrs))
         now (time/now-ms)
         id (db/insert! tx :plan (assoc v
+                                       :private (if (:private attrs) 1 0)
                                        :created_at now :created_by (:id user)
                                        :updated_at now :updated_by (:id user)))]
     (event/record! tx {:user user :entity-type "plan" :entity-id id :plan id
@@ -179,7 +194,7 @@
   "Apply the validated attrs to row id of table, recording an :update event with the diff.
   Returns the changes. Writes nothing when no value changes."
   [tx user {:keys [table schemas entity-type plan-id-of part-of stamped?]} {:keys [id] :as attrs}]
-  (let [old (fetch-existing tx table id)
+  (let [old (fetch-existing tx user table id)
         v (clean schemas attrs)
         changes (event/diff old v (keys v))
         pid (plan-id-of old)]
@@ -202,12 +217,31 @@
   nil)
 
 
+(defn publish-plan!
+  "Make plan {:id} visible to everyone, for good. Publishing a public plan does nothing."
+  [tx user {:keys [id]}]
+  (when (= 1 (:private (fetch-existing tx user "plan" id)))
+    (update-row! tx "plan" id {:private 0 :updated_at (time/now-ms) :updated_by (:id user)})
+    (event/record! tx {:user user :entity-type "plan" :entity-id id :plan id :action :publish})
+    (touch-plan! id :header)
+    (db/touch! [:plans]))
+  nil)
+
+
+(defn deleted-data
+  "The data of the :delete event of the plan or list row. It says when the row was private,
+  which access/visible? needs to keep its history so."
+  [{:keys [title private]}]
+  (cond-> {:title title}
+    (= 1 private) (assoc :private true)))
+
+
 (defn delete-plan!
   "Delete plan {:id}, with its sections and tasks. Deleting a missing plan does nothing."
   [tx user {:keys [id]}]
-  (when-let [old (fetch-row tx "plan" id)]
+  (when-let [old (fetch-visible tx user "plan" id)]
     (event/record! tx {:user user :entity-type "plan" :entity-id id :plan id
-                       :action :delete :data {:title (:title old)}})
+                       :action :delete :data (deleted-data old)})
     (jdbc/execute! tx ["DELETE FROM plan WHERE id = ?" id])
     (touch-plan! id :header :structure)
     (db/touch! [:plans]))
@@ -219,7 +253,7 @@
 (defn create-section!
   "Create a section in plan :plan-id from {:title :icon}, appended after the others. Returns its id."
   [tx user {:keys [plan-id] :as attrs}]
-  (fetch-existing tx "plan" plan-id)
+  (fetch-existing tx user "plan" plan-id)
   (let [v (clean section-schemas (merge {:title nil} attrs))
         id (db/insert! tx :plan_section (assoc v
                                                :plan_id plan-id
@@ -242,7 +276,7 @@
 (defn delete-section!
   "Delete section {:id} and its tasks, logging a :delete event for each. A missing section does nothing."
   [tx user {:keys [id]}]
-  (when-let [{pid :plan_id :as old} (fetch-row tx "plan_section" id)]
+  (when-let [{pid :plan_id :as old} (fetch-visible tx user "plan_section" id)]
     (doseq [t (jdbc/fetch tx ["SELECT id, title FROM plan_task WHERE section_id = ? ORDER BY rank, id" id])]
       (event/record! tx {:user user :entity-type "plan.task" :entity-id (:id t) :plan pid
                          :action :delete :data {:title (:title t)}}))
@@ -263,10 +297,10 @@
 
 (defn move-section!
   "Move section {:id} one place in {:direction :up|:down}."
-  [tx _user {:keys [id] :as attrs}]
+  [tx user {:keys [id] :as attrs}]
   (move-entity! tx {:table "plan_section"
                     :scope-sql (fn [g] ["plan_id = ?" (:plan_id g)])}
-                attrs (fetch-existing tx "plan_section" id)))
+                attrs (fetch-existing tx user "plan_section" id)))
 
 
 ;; ## Plan tasks
@@ -275,7 +309,7 @@
   "Create a task in plan :plan-id (and section :section-id, if given) from {:title :description
   :icon}, appended after its siblings. Returns its id."
   [tx user {:keys [plan-id section-id] :as attrs}]
-  (fetch-existing tx "plan" plan-id)
+  (fetch-existing tx user "plan" plan-id)
   (let [v (clean task-schemas (merge {:title nil} attrs))
         now (time/now-ms)
         id (db/insert! tx :plan_task
@@ -303,7 +337,7 @@
 (defn delete-plan-task!
   "Delete plan task {:id}. A missing task does nothing."
   [tx user {:keys [id]}]
-  (when-let [{pid :plan_id :as old} (fetch-row tx "plan_task" id)]
+  (when-let [{pid :plan_id :as old} (fetch-visible tx user "plan_task" id)]
     (event/record! tx {:user user :entity-type "plan.task" :entity-id id :plan pid
                        :action :delete :data {:title (:title old)}})
     (jdbc/execute! tx ["DELETE FROM plan_task WHERE id = ?" id])
@@ -315,10 +349,10 @@
   "Move task {:id} of table into section :section-id (nil for none) of the same plan or list,
   named by its parent-col, just before task :before of that section (or last, when nil).
   Returns the task's row as it was. Reordering records no event."
-  [tx {:keys [table section-table parent-col]} {:keys [id section-id before]}]
-  (let [old (fetch-existing tx table id)]
+  [tx user {:keys [table section-table parent-col]} {:keys [id section-id before]}]
+  (let [old (fetch-existing tx user table id)]
     (when section-id
-      (fetch-existing tx section-table section-id))
+      (fetch-existing tx user section-table section-id))
     (rank/place tx {:table table
                     :scope-sql [(str (name parent-col) " = ? AND section_id IS ?") (get old parent-col) section-id]
                     :id id :before before})
@@ -330,22 +364,26 @@
 (defn place-plan-task!
   "Move plan task {:id} into section :section-id (nil for none) of its plan, just before task
   :before of that section (or last, when nil)."
-  [tx _user attrs]
-  (let [{pid :plan_id} (place-in-section! tx {:table "plan_task" :section-table "plan_section" :parent-col :plan_id} attrs)]
+  [tx user attrs]
+  (let [{pid :plan_id} (place-in-section! tx user {:table "plan_task" :section-table "plan_section" :parent-col :plan_id} attrs)]
     (touch-plan! pid :structure))
   nil)
 
 
 ;; ## Reads
+;;
+;; The load functions don't check who's asking. Pages do, once, with access/visible?.
 
 (defn list-plans
-  "All plans, ordered by title, with their :plan/section-count and :plan/task-count."
-  [db]
+  "The plans user-id can see, ordered by title, with their :plan/section-count and
+  :plan/task-count."
+  [db user-id]
   (mapv #(assoc (row->plan %) :plan/section-count (:section_count %) :plan/task-count (:task_count %))
-        (db/q db ["SELECT p.*,
+        (db/q db [(str "SELECT p.*,
                           (SELECT COUNT(*) FROM plan_section s WHERE s.plan_id = p.id) AS section_count,
                           (SELECT COUNT(*) FROM plan_task t WHERE t.plan_id = p.id) AS task_count
-                   FROM plan p ORDER BY p.title COLLATE NOCASE, p.id"])))
+                   FROM plan p WHERE " (access/visible-sql "p") " ORDER BY p.title COLLATE NOCASE, p.id")
+                  user-id])))
 
 
 (defn load-plan-task

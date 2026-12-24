@@ -1,13 +1,14 @@
 (ns chequer.web.plans
   "Plan pages, the plan SSE stream, and the plan, section and task mutation handlers."
   (:require
+    [chequer.access :as access]
     [chequer.data.plans :as plans]
     [chequer.db :as db]
     [chequer.live :as live]
     [chequer.markdown :as md]
     [chequer.web.common :as web
      :refer [action confirmed delete-icon-button delete-menu-item
-             edit-form edit-icon-button edit-toggle errors-el field history-icon-link
+             edit-form edit-icon-button edit-toggle errors-el field
              html html-response icon-field more-menu move-buttons mutate raw
              text-response toggle-signal]]
     [chequer.web.layout :as layout]))
@@ -108,20 +109,17 @@
         signal (toggle-signal "Plan" id)]
     [:header.plan-header (merge {:id (str "plan-" id "-header")} (edit-toggle signal))
      (web/replace-url-el (web/plan-path id (:plan/title p)))
-     [:h1 [:span.icon (:plan/icon p)] [:span.title (:plan/title p)]]
+     [:h1 [:span.icon (:plan/icon p)] [:span.title (:plan/title p)]
+      (when (:plan/private? p) web/private-badge)]
      (when-let [d (:plan/description p)]
        [:div.markdown (raw (md/render d))])
      [:div.controls
       [:a.button.primary {:href (str "/lists/new?plan=" id)} "Start a list from this plan"]
-      (web/collapse-all-buttons (str "plan-" id))
-      ;; Folded into the menu after them when they'd wrap, on narrow screens.
-      [:span.header-actions
-       (edit-icon-button signal)
-       (history-icon-link path)
-       (delete-icon-button (confirmed "Delete this plan?" (str "@delete('" path "')")))]
-      (more-menu
-        (web/edit-menu-item signal)
+      (web/header-actions
+        (str "plan-" id) signal
         (web/history-menu-item path)
+        (when (:plan/private? p)
+          (web/publish-menu-item "plan" path))
         (delete-menu-item "Delete this plan?" path))]
      (edit-form signal path
                 (field "Title" "title" (:plan/title p) {:required true})
@@ -167,16 +165,17 @@
 
 (defn index
   "GET /plans."
-  [{:chequer/keys [db] :as req}]
+  [{:chequer/keys [db user] :as req}]
   (html-response 200
                  (layout/page req "Plans"
                               [:h1 "Plans"]
                               [:p.actions [:a.button.primary {:href "/plans/new"} "New plan"]]
-                              (if-let [ps (seq (plans/list-plans db))]
+                              (if-let [ps (seq (plans/list-plans db (:id user)))]
                                 [:ul.plans
                                  (for [p ps]
                                    [:li [:a {:href (web/plan-path (:plan/id p) (:plan/title p))}
-                                         [:span.icon (:plan/icon p)] " " (:plan/title p)]])]
+                                         [:span.icon (:plan/icon p)] " " (:plan/title p)
+                                         (when (:plan/private? p) web/private-badge)]])]
                                 [:p.empty "No plans yet."])
                               web/prune-collapsed)))
 
@@ -191,6 +190,7 @@
                                (field "Title" "title" nil {:required true :autofocus true})
                                (icon-field nil)
                                [:label "Description" [:textarea {:name "description" :rows 4}]]
+                               (web/private-field "plan" false)
                                (errors-el "new-plan-errors")
                                [:button "Create"]])))
 
@@ -198,12 +198,17 @@
 (defn show
   "GET /plans/:id-:slug, redirecting a missing or stale slug to the plan's path. The page
   opens an SSE request to the same URL, which glimmer-datastar re-renders into #live
-  whenever the plan's topic is touched; a deleted plan sends the viewer to the index."
-  [{:chequer/keys [db] :keys [params] :as req}]
-  (let [id (:id params)]
+  whenever the plan's topic is touched; a deleted plan sends the viewer to the index.
+  Another user's private plan is treated like a missing one."
+  [{:chequer/keys [db user] :keys [params] :as req}]
+  (let [id (:id params)
+        visible? (access/visible? db (:id user) "plan" id)]
     (if (:jolt.datastar/sse-request req)
-      (html-response 200 (html (render-plan (web/sources req) id)))
-      (if-let [{:keys [title]} (db/q1 db ["SELECT title FROM plan WHERE id = ?" id])]
+      (html-response 200 (html (if visible?
+                                 (render-plan (web/sources req) id)
+                                 (web/redirect-el "/plans"))))
+      (if-let [{:keys [title]} (when visible?
+                                 (db/q1 db ["SELECT title FROM plan WHERE id = ?" id]))]
         (or (web/canonical-redirect req (web/plan-path id title))
             (html-response 200 (layout/page req title [:div#live web/live-attrs (render-plan (web/sources req) id)])))
         (text-response 404 "Not found")))))
@@ -221,7 +226,9 @@
   [req]
   (mutate req "new-plan-errors"
           (fn [tx user params]
-            (-> (plans/create-plan! tx user (web/with-auto-icon req (merge {:title nil} (entity-attrs params [:title :description :icon]))))
+            (-> (plans/create-plan! tx user (web/with-auto-icon req (merge {:title nil}
+                                                                           (entity-attrs params [:title :description :icon])
+                                                                           (web/private-param params))))
                 (web/plan-path (:title params))))
           #(web/created-response req %)))
 
@@ -233,6 +240,12 @@
     (mutate req (str "plan-" id "-errors")
             (fn [tx user body]
               (plans/update-plan! tx user (assoc (entity-attrs body [:title :description :icon]) :id id))))))
+
+
+(defn publish-plan
+  "POST /plans/:id/publish: makes a private plan public."
+  [{:keys [params] :as req}]
+  (mutate req nil (fn [tx user _] (plans/publish-plan! tx user {:id (:id params)}))))
 
 
 (defn delete-plan
@@ -315,6 +328,7 @@
    [:get ["plans" [:id :slug]] show]
    [:put ["plans" :id] update-plan]
    [:delete ["plans" :id] delete-plan]
+   [:post ["plans" :id "publish"] publish-plan]
    [:post ["plans" :id "sections"] create-section]
    [:post ["plans" :id "tasks"] create-task]
    [:put ["plan-sections" :id] update-section]

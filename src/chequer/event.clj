@@ -187,6 +187,7 @@
                     :skip (str "skipped " title)
                     :move (some->> (:direction data) name (str "moved " kind " " title " "))
                     :archive (str "archived " kind " " title)
+                    :publish (str "made " kind " " title " public")
                     :unarchive (str "unarchived " kind " " title)
                     :add-plan (describe-add-plan data)
                     nil)]

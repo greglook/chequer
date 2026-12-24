@@ -106,7 +106,7 @@
     (fn [d u]
       (let [{lid :result topics :topics} (tx! d #(lists/create-list! % u {:title " Trip " :description "" :icon "🧳" :due_at 5000}))]
         (is (= #{[:list lid] [:list lid :header] [:list lid :structure] [:lists]} topics))
-        (is (= {:list/id lid :list/title "Trip" :list/description nil :list/icon "🧳" :list/due-at 5000
+        (is (= {:list/id lid :list/title "Trip" :list/description nil :list/icon "🧳" :list/private? false :list/due-at 5000
                 :list/archived-at nil :list/created-at 1000 :list/created-by (:id u)
                 :list/updated-at 1000 :list/updated-by (:id u)}
                (:list (helpers/load-list d lid))))
@@ -298,7 +298,7 @@
         (tx! d #(lists/set-state! % u {:id b :state :completed}))
         (tx! d #(lists/set-state! % u {:id c :state :skipped}))
         (tx! d #(lists/archive-list! % u {:id done-id}))
-        (let [by-id (into {} (map (juxt (comp :list/id :list) identity)) (lists/list-summary d))]
+        (let [by-id (into {} (map (juxt (comp :list/id :list) identity)) (lists/list-summary d (:id u)))]
           (is (= {:counts {:pending 1 :completed 1 :skipped 1} :done? false :next-due 7000}
                  (select-keys (by-id lid) [:counts :done? :next-due]))
               "a completed task's due date is not the next due")

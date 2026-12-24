@@ -77,6 +77,7 @@ Plans have the following properties:
 - `:plan/title` (required) a short one-line plain-text title for the plan
 - `:plan/description` long-form text with a detailed description of the plan, with support for markdown formatting
 - `:plan/icon` a custom emoji icon to give the plan
+- `:plan/private?` (required) whether only its creator can see it (see [Private Plans and Lists](#private-plans-and-lists))
 - `:plan/created-at` (required) instant the plan was created
 - `:plan/created-by` (required, ref) the user who created the plan
 - `:plan/updated-at` (required) instant the plan was last modified
@@ -130,6 +131,7 @@ Lists have the following properties:
 - `:list/title` (required) a short one-line plain-text title indicating the list
 - `:list/description` long-form text with a detailed description of the list, with support for markdown formatting
 - `:list/icon` a custom emoji icon to give the list
+- `:list/private?` (required) whether only its creator can see it (see [Private Plans and Lists](#private-plans-and-lists))
 - `:list/due-at` instant by which the list should be finished, if any
 - `:list/archived-at` instant the list was archived, if it has been
 - `:list/created-at` (required) instant the list was created
@@ -207,7 +209,8 @@ are easy to undo. Changing state applies these timestamp rules:
 ### User
 
 Chequer is a multi-user app, primarily for tracking and attribution. All saved
-plans, lists, and tasks are visible and usable by every user. The app will
+plans, lists, and tasks are visible and usable by every user, except for
+[private ones](#private-plans-and-lists). The app will
 _not_ manage its own credentials, and may be used in one of three modes:
 
 - **Single User** - in this mode, there is only one "owner" user and anyone who
@@ -281,6 +284,33 @@ transaction.
 
 Deletes are hard deletes. The `:delete` event's data captures the entity's
 final title, so history can still render something meaningful.
+
+
+## Private Plans and Lists
+
+A plan or list can be created as private, which makes it visible only to the
+user who created it. Its sections, tasks, and history are as visible as it is.
+To everyone else it behaves as if it didn't exist: it's left out of indexes, the
+plan picker, and search, and requests for it or its parts are answered as if the
+id were unknown.
+
+The owner can make it public at any time, recorded as a `:publish` event. This
+can't be undone, and a public plan or list can never be made private, which a
+trigger enforces. Publishing also reveals the history from before it.
+
+- Every mutation finds the row it changes through a visibility check in the
+  same transaction, and pages check once before rendering
+  (`chequer.access`).
+- Events outlive what they describe, so the `:delete` event of a private plan
+  or list says it was private, and its history stays visible to its owner only.
+- A plan's tasks are copied when it's added to a list, so adding a private plan
+  to a public list shares the copies and the plan's title. A list started from
+  a private plan's page defaults to private.
+- A task in a private list can be assigned to any user, who won't see it until
+  the list is made public.
+
+Privacy is between users of the app. Anyone with access to the database file can
+read everything, and in single-user mode everyone acts as the same user.
 
 
 ## Adding Plans
@@ -379,4 +409,4 @@ The following are explicitly out of scope for the first version:
 - Recurring or scheduled list creation from plans
 - Nesting beyond section → task (no subtasks)
 - Multiple assignees per task, and notifications of any kind
-- Per-entity permissions (all users can see and edit everything)
+- Per-entity permissions beyond private plans and lists (all users can see and edit everything public)

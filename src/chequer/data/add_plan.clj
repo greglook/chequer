@@ -47,8 +47,8 @@
   :create event for each new section and task and one :add-plan event on the list. Returns
   {:plan-id :plan-title :sections-created :tasks-created :tasks-skipped}."
   [tx user list-id plan-id]
-  (plans/fetch-existing tx "list" list-id)
-  (let [plan (plans/fetch-existing tx "plan" plan-id)
+  (plans/fetch-existing tx user "list" list-id)
+  (let [plan (plans/fetch-existing tx user "plan" plan-id)
         sections (jdbc/fetch tx ["SELECT * FROM plan_section WHERE plan_id = ? ORDER BY rank, id" plan-id])
         [dest _ sections-created]
         (reduce (fn [[dest matched n] g]

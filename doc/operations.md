@@ -115,8 +115,9 @@ fails with `403 Forbidden`.
 
 ## Authentication
 
-Chequer doesn't manage passwords. All users can see and edit everything; users
-exist for attribution in history. Pick one of three modes with `[auth] mode`.
+Chequer doesn't manage passwords. All users can see and edit everything except
+each other's private plans and lists; otherwise, users exist for attribution in
+history. Pick one of three modes with `[auth] mode`.
 
 ### Single user
 

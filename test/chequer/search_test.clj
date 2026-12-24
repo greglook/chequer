@@ -26,9 +26,9 @@
 
 
 (defn- found
-  "[kind entity-id] of each result for s, best first."
+  "[kind entity-id] of each result for s, best first, as seen by a user who owns nothing."
   [d s]
-  (mapv (juxt :search/kind :search/entity-id) (search/search d s)))
+  (mapv (juxt :search/kind :search/entity-id) (search/search d nil s)))
 
 
 ;; ## Index
@@ -156,7 +156,7 @@
       (let [u (helpers/create-user! d "greg")
             lid (tx d (lists/create-list! tx u {:title "NEAR the sea"}))]
         (doseq [s ["\"" "NEAR(" "NEAR(a b)" "a OR b" "a AND" "NOT" "*" "title:x" "(" "^a" "a\"b" "-" "{a b}:c"]]
-          (is (vector? (search/search d s)) (str "searching " (pr-str s) " doesn't throw")))
+          (is (vector? (search/search d (:id u) s)) (str "searching " (pr-str s) " doesn't throw")))
         (is (= [["list" lid]] (found d "NEAR(")))
         (is (= [] (found d "\"")))))))
 
@@ -182,14 +182,14 @@
             active-task (tx d (lists/create-task! tx u {:list-id active :title "Bag"
                                                         :description "Put the charger and some other things in it"}))]
         (tx d (lists/archive-list! tx u {:id archived}))
-        (let [results (search/search d "charger")]
+        (let [results (search/search d (:id u) "charger")]
           (is (= ["task" active-task] ((juxt :search/kind :search/entity-id) (first results))))
           (is (= #{["list" archived] ["task" archived-task]}
                  (set (map (juxt :search/kind :search/entity-id) (rest results)))))
           (is (= [false true true] (map :search/archived? results)))
           (is (= ["Trip" "Charger" "Charger"] (map :search/owner-title results))))
         (tx d (lists/unarchive-list! tx u {:id archived}))
-        (is (= [false false false] (map :search/archived? (search/search d "charger"))))))))
+        (is (= [false false false] (map :search/archived? (search/search d (:id u) "charger"))))))))
 
 
 (deftest results-are-limited
@@ -199,8 +199,8 @@
             lid (tx d (lists/create-list! tx u {:title "Trip"}))]
         (doseq [i (range 5)]
           (tx d (lists/create-task! tx u {:list-id lid :title (str "Sock " i)})))
-        (is (= 5 (count (search/search d "sock"))))
-        (is (= 2 (count (search/search d "sock" {:limit 2}))))))))
+        (is (= 5 (count (search/search d (:id u) "sock"))))
+        (is (= 2 (count (search/search d (:id u) "sock" {:limit 2}))))))))
 
 
 (deftest snippets-cannot-inject-html
@@ -210,7 +210,7 @@
             lid (tx d (lists/create-list! tx u {:title "Trip"}))]
         (tx d (lists/create-task! tx u {:list-id lid :title "<b>Charger</b> & \"cable\""
                                         :description "Plug <script>alert(1)</script> charger in <img src=x>"}))
-        (let [[r] (search/search d "charger")]
+        (let [[r] (search/search d (:id u) "charger")]
           (is (= "&lt;b&gt;<mark>Charger</mark>&lt;/b&gt; &amp; &quot;cable&quot;" (:search/title-html r)))
           (is (str/includes? (:search/snippet-html r) "&lt;script&gt;alert(1)&lt;/script&gt; <mark>charger</mark>"))
           (is (not (str/includes? (:search/snippet-html r) "<img")))

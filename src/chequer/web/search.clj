@@ -28,13 +28,15 @@
 
 
 (defn- render-result
-  [{:search/keys [kind owner-title title-html snippet-html archived?] :as r}]
+  [{:search/keys [kind owner-title title-html snippet-html archived? private?] :as r}]
   [:li.result
    [:a {:href (result-href r)} (raw title-html)]
    " "
    [:span.kind (kind-labels kind)]
    (when (#{"plan.task" "task"} kind)
      (list " " [:span.owner "in " owner-title]))
+   (when private?
+     (list " " web/private-badge))
    (when archived?
      (list " " [:span.badge.archived "archived"]))
    (when-not (str/blank? snippet-html)
@@ -42,12 +44,12 @@
 
 
 (defn- render-results
-  "#search-results: the results for q, or a prompt to type when q is blank."
-  [db q]
+  "#search-results: the viewer's results for q, or a prompt to type when q is blank."
+  [{:chequer/keys [db user]} q]
   [:div#search-results
    (cond
      (str/blank? q) [:p.empty "Search plans, lists and tasks."]
-     :else (let [results (search/search db q)]
+     :else (let [results (search/search db (:id user) q)]
              (if (seq results)
                [:ol.results (map render-result results)]
                [:p.empty "No results for " [:q (str/trim q)] "."])))])
@@ -68,7 +70,7 @@
 (defn page
   "GET /search?q=: the search box and the results for q. Without JavaScript the box submits
   as a plain GET."
-  [{:chequer/keys [db] :as req}]
+  [req]
   (let [q (query req)]
     (html-response 200
                    (layout/page req (if (str/blank? q) "Search" (str "Search: " (str/trim q)))
@@ -79,13 +81,13 @@
                                            :placeholder "Search plans, lists and tasks"
                                            :data-on:input__debounce.250ms search-as-you-type}]]
                                  [:button "Search"]]
-                                (render-results db q)))))
+                                (render-results req q)))))
 
 
 (defn results
   "GET /search/results?q=: the #search-results fragment for q, as an SSE patch."
-  [{:chequer/keys [db] :as req}]
-  (web/sse-response [(ds/patch-elements-event (html (render-results db (query req))) nil "outer")]))
+  [req]
+  (web/sse-response [(ds/patch-elements-event (html (render-results req (query req))) nil "outer")]))
 
 
 (def routes

@@ -1,6 +1,7 @@
 (ns chequer.web.lists
   "List pages, their SSE streams, and the list, section and task mutation handlers."
   (:require
+    [chequer.access :as access]
     [chequer.data.add-plan :as add-plan]
     [chequer.data.lists :as lists]
     [chequer.data.plans :as plans]
@@ -11,7 +12,7 @@
     [chequer.users :as users]
     [chequer.web.common :as web :refer [action delete-icon-button delete-menu-item edit-form
                                         edit-icon-button edit-toggle errors-el escape-expr field
-                                        history-icon-link html html-response icon-button
+                                        html html-response
                                         icon-field more-menu move-buttons mutate raw
                                         text-response toggle-signal]]
     [chequer.web.layout :as layout]
@@ -46,8 +47,8 @@
   [due-at overdue? {:keys [now tz]}]
   (when due-at
     [:span.due {:title (time/format-date due-at tz)}
-     (str "due " (time/relative due-at now))
-     (when overdue? [:span.badge.overdue "overdue"])]))
+     (when overdue? [:span.badge.overdue "overdue"])
+     (str "due " (time/relative due-at now))]))
 
 
 (defn- due-field
@@ -251,7 +252,7 @@
 
 (defn- render-header
   "#list-<id>-header: the title, progress, due date, controls and the inline edit form.
-  plans? says whether any plans exist to add."
+  plans? says whether there are any plans the viewer can add."
   [l counts plans? v]
   (let [id (:list/id l)
         path (str "/lists/" id)
@@ -264,6 +265,7 @@
      [:h1
       [:span.icon (:list/icon l)]
       [:span.title (:list/title l)]
+      (when (:list/private? l) web/private-badge)
       (when done? [:span.badge.done "done"])
       (when archived? [:span.badge.archived "archived"])]
      [:p.summary
@@ -278,24 +280,16 @@
       (if (:mine? v)
         [:a.toggle.on {:href path} "Assigned to me"]
         [:a.toggle {:href (str path "?mine=1")} "Assigned to me"])
-      (web/collapse-all-buttons (str "list-" id))
-      ;; Folded into the menu after them when they'd wrap, on narrow screens.
-      [:span.header-actions
-       (edit-icon-button signal)
-       (history-icon-link path)
-       (if archived?
-         (icon-button web/unarchive-icon "Unarchive" (str "@post('" path "/unarchive')"))
-         (icon-button web/archive-icon "Archive" (str "@post('" path "/archive')")))
-       (delete-icon-button (web/confirmed "Delete this list?" (str "@delete('" path "')")))]
-      ;; The .folded items repeat the header actions, and show only when those are folded away.
-      (more-menu
+      (web/header-actions
+        (str "list-" id) signal
+        (web/history-menu-item path)
+        (if archived?
+          (web/menu-button web/unarchive-icon "Unarchive" (str "@post('" path "/unarchive')"))
+          (web/menu-button web/archive-icon "Archive" (str "@post('" path "/archive')")))
         (delete-completed-menu-item (:completed counts 0) (str path "/completed"))
-        (web/fold (web/edit-menu-item signal))
-        (web/fold (web/history-menu-item path))
-        (web/fold (if archived?
-                    (web/menu-button web/unarchive-icon "Unarchive" (str "@post('" path "/unarchive')"))
-                    (web/menu-button web/archive-icon "Archive" (str "@post('" path "/archive')"))))
-        (web/fold (delete-menu-item "Delete this list?" path)))]
+        (when (:list/private? l)
+          (web/publish-menu-item "list" path))
+        (delete-menu-item "Delete this list?" path))]
      (edit-form signal path
                 (field "Title" "title" (:list/title l) {:required true})
                 (icon-field (:list/icon l))
@@ -310,7 +304,7 @@
   [{:chequer/keys [db live]} list-id v]
   @(live/cell live [:list list-id :header])
   (when-let [{l :list :keys [counts]} (lists/load-list-header db list-id)]
-    (render-header l counts (some? (db/q1 db ["SELECT 1 FROM plan LIMIT 1"])) v)))
+    (render-header l counts (some? (db/q1 db [(str "SELECT 1 FROM plan p WHERE " (access/visible-sql "p") " LIMIT 1") (:me v)])) v)))
 
 
 ;; ## Adding plans
@@ -348,7 +342,8 @@
           [:li
            [:label
             [:input {:type "checkbox" :name "plan_ids[]" :value (str (:plan/id p)) :checked (contains? chosen? (:plan/id p))}]
-            [:span.icon (:plan/icon p)] " " (:plan/title p)]
+            [:span.icon (:plan/icon p)] " " (:plan/title p)
+            (when (:plan/private? p) web/private-badge)]
            [:span.size (plan-sizes p)]
            (when reorder?
              (list [:button {:type "button" :title "Move up"
@@ -403,7 +398,7 @@
   @(live/cell live [:list list-id :structure])
   (if-let [{:keys [unsectioned sections]} (lists/load-list-structure db list-id)]
     (list [header-view src list-id v]
-          (add-plans-panel list-id (plans/list-plans db))
+          (add-plans-panel list-id (plans/list-plans db (:me v)))
           (task-list src list-id nil unsectioned v)
           [new-task-form list-id nil]
           (map #(vector render-section src list-id % v) sections)
@@ -430,9 +425,10 @@
      [:a {:href (web/list-path id (:list/title l))}
       [:span.title [:span.icon (:list/icon l)] " " (:list/title l)]
       " "
-      [:span.summary (str (closed-count counts) " of " total " done")]
+      (when (:list/private? l) web/private-badge)
       (when done? [:span.badge.done "done"])
       (due-el due (some-> due (< (:now v))) v)
+      [:span.summary (str (closed-count counts) " of " total " done")]
       [:progress {:max (str (max total 1)) :value (str (closed-count counts))}]]]))
 
 
@@ -446,10 +442,10 @@
 
 
 (defn- render-index
-  "The active (or archived) lists, subscribing the render to each of them."
+  "The viewer's active (or archived) lists, subscribing the render to each of them."
   [{:chequer/keys [db live]} archived? v]
   @(live/cell live [:lists])
-  (let [rows (filter #(= archived? (some? (:list/archived-at (:list %)))) (lists/list-summary db))]
+  (let [rows (filter #(= archived? (some? (:list/archived-at (:list %)))) (lists/list-summary db (:me v)))]
     (doseq [r rows]
       @(live/cell live [:list (:list/id (:list r))]))
     [:div.lists
@@ -481,33 +477,39 @@
 
 (defn new-page
   "GET /lists/new. The form works as a plain POST and, with Datastar, shows errors inline.
-  ?plan=<id> pre-selects that plan."
-  [{:chequer/keys [db] :as req}]
-  (html-response 200
-                 (layout/page req "New list"
-                              [:h1 "New list"]
-                              [:form {:method "post" :action "/lists" :data-on:submit (action "post" "/lists")}
-                               (field "Title" "title" nil {:required true :autofocus true})
-                               (icon-field nil)
-                               (field "Due" "due" nil {:type "date"})
-                               [:label "Description" [:textarea {:name "description" :rows 4}]]
-                               (plan-picker (plans/list-plans db)
-                                            (some-> (web/query-param req "plan") parse-long vector)
-                                            true)
-                               (errors-el "new-list-errors")
-                               [:button "Create"]])))
+  ?plan=<id> pre-selects that plan, and if it's private, a private list to copy it to."
+  [{:chequer/keys [db user] :as req}]
+  (let [all-plans (plans/list-plans db (:id user))
+        plan-id (some-> (web/query-param req "plan") parse-long)
+        private? (boolean (some #(and (= plan-id (:plan/id %)) (:plan/private? %)) all-plans))]
+    (html-response 200
+                   (layout/page req "New list"
+                                [:h1 "New list"]
+                                [:form {:method "post" :action "/lists" :data-on:submit (action "post" "/lists")}
+                                 (field "Title" "title" nil {:required true :autofocus true})
+                                 (icon-field nil)
+                                 (field "Due" "due" nil {:type "date"})
+                                 [:label "Description" [:textarea {:name "description" :rows 4}]]
+                                 (web/private-field "list" private?)
+                                 (plan-picker all-plans (when plan-id [plan-id]) true)
+                                 (errors-el "new-list-errors")
+                                 [:button "Create"]]))))
 
 
 (defn show
   "GET /lists/:id-:slug, redirecting a missing or stale slug to the list's path. The page
   opens an SSE request to the same URL (with its ?mine=1, if any), which glimmer-datastar
   re-renders into #live whenever the list's topic is touched; a deleted list sends the
-  viewer to the index."
-  [{:chequer/keys [db] :keys [params] :as req}]
-  (let [id (:id params)]
+  viewer to the index. Another user's private list is treated like a missing one."
+  [{:chequer/keys [db user] :keys [params] :as req}]
+  (let [id (:id params)
+        visible? (access/visible? db (:id user) "list" id)]
     (if (:jolt.datastar/sse-request req)
-      (html-response 200 (html (render-list (web/sources req) id (view req))))
-      (if-let [{:keys [title]} (db/q1 db ["SELECT title FROM list WHERE id = ?" id])]
+      (html-response 200 (html (if visible?
+                                 (render-list (web/sources req) id (view req))
+                                 (web/redirect-el "/"))))
+      (if-let [{:keys [title]} (when visible?
+                                 (db/q1 db ["SELECT title FROM list WHERE id = ?" id]))]
         (or (web/canonical-redirect req (web/list-path id title))
             (html-response 200
                            (layout/page req title
@@ -563,7 +565,7 @@
   [req]
   (mutate req "new-list-errors"
           (fn [tx user body]
-            (let [id (lists/create-list! tx user (web/with-auto-icon req (merge {:title nil} (list-attrs body req))))]
+            (let [id (lists/create-list! tx user (web/with-auto-icon req (merge {:title nil} (list-attrs body req) (web/private-param body))))]
               (add-plan/add-plans! tx user id (plan-ids body))
               (web/list-path id (:title body))))
           #(web/created-response req %)))
@@ -582,6 +584,12 @@
   "DELETE /lists/:id."
   [req]
   (mutate req nil (fn [tx user _] (lists/delete-list! tx user {:id (by-id req)}))))
+
+
+(defn publish-list
+  "POST /lists/:id/publish: makes a private list public."
+  [req]
+  (mutate req nil (fn [tx user _] (lists/publish-list! tx user {:id (by-id req)}))))
 
 
 (defn archive-list
@@ -715,6 +723,7 @@
    [:get ["lists" [:id :slug]] show]
    [:put ["lists" :id] update-list]
    [:delete ["lists" :id] delete-list]
+   [:post ["lists" :id "publish"] publish-list]
    [:post ["lists" :id "archive"] archive-list]
    [:post ["lists" :id "unarchive"] unarchive-list]
    [:delete ["lists" :id "completed"] delete-completed-tasks]
