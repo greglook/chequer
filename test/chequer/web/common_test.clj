@@ -48,3 +48,9 @@
   (is (= "/lists/5-a?mine=1"
          (get-in (web/canonical-redirect {:uri "/lists/5-b" :query-string "mine=1"} "/lists/5-a")
                  [:headers "Location"]))))
+
+
+(deftest escape-expr-runs-a-handler-of-several-statements
+  (is (= "if (evt.key === 'Escape' && !evt.defaultPrevented && $_a) { $_a = false; evt.preventDefault() }"
+         (web/escape-expr "$_a" "$_a = false; evt.preventDefault()"))
+      "in a block, since statements can't be parenthesized"))

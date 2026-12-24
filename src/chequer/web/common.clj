@@ -415,10 +415,11 @@
 
 
 (defn escape-expr
-  "A keydown expression that runs handler on an Escape that nothing else, like the icon
-  picker or a drag, has handled (by preventing its default), while condition holds."
+  "A keydown expression that runs handler, one or more statements, on an Escape that nothing
+  else, like the icon picker or a drag, has handled (by preventing its default), while
+  condition holds."
   [condition handler]
-  (str "evt.key === 'Escape' && !evt.defaultPrevented && " condition " && (" handler ")"))
+  (str "if (evt.key === 'Escape' && !evt.defaultPrevented && " condition ") { " handler " }"))
 
 
 (defn edit-form
