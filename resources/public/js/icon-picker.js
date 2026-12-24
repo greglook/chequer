@@ -1,12 +1,14 @@
 // The emoji picker every icon field on the page shares.
 //
 // The layout renders one #icon-picker, outside the live content, and each icon field is just
-// an input inside a .icon-field. Clicking such an input opens the picker next to it, with
-// an empty search, and its search box gets an icon-picker-open event, on which Datastar
-// fetches the results. Picking an emoji fills the input that opened the picker and closes
-// it; so does Enter in the search box, with the first result. Clear icon empties the input.
-// Escape, or a click outside the picker and its input, closes it. The results come in pages
-// side by side, which scroll snaps to: swipe through them, or page with the pager's buttons.
+// an input and a button inside a .icon-field. Clicking the button opens the picker next to
+// the input, with an empty search, and its search box gets an icon-picker-open event, on
+// which Datastar fetches the results. Picking an emoji fills the input and closes the
+// picker; so does Enter in the search box, with the first result. Clear icon empties the
+// input. Escape, the button again, or a click outside the picker closes it, and all but the
+// last return the focus to the button, not the input, whose focus would bring up a phone's
+// keyboard. The results come in pages side by side, which scroll snaps to: swipe through
+// them, or page with the pager's buttons.
 (function () {
   var input = null;
 
@@ -76,7 +78,7 @@
   function close(refocus) {
     if (!input) return;
     picker().hidden = true;
-    if (refocus && input.isConnected) input.focus();
+    if (refocus && input.isConnected) input.closest('.icon-field').querySelector('button').focus();
     input = null;
   }
 
@@ -92,9 +94,11 @@
   document.addEventListener('click', function (e) {
     var p = picker();
     if (!p) return;
-    var field = e.target.closest('.icon-field input[name=icon]');
-    if (field) {
-      if (field !== input) open(field);
+    var button = e.target.closest('.icon-field button');
+    if (button) {
+      var field = button.closest('.icon-field').querySelector('input[name=icon]');
+      if (field === input) close(true);
+      else open(field);
       return;
     }
     if (!p.contains(e.target)) {

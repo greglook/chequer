@@ -249,18 +249,28 @@
    [:label label [:input (merge {:name input-name :value (or value "")} attrs)]]))
 
 
+(def search-icon
+  "A magnifying glass, for the search link and for finding an emoji."
+  (raw (str "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\">"
+            "<circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"M20 20l-4-4\"/></svg>")))
+
+
 (defn icon-field
-  "An icon input, which opens the page's emoji picker (see icon-picker) when clicked."
+  "An icon input to type an emoji in, with a button that opens the page's emoji picker (see
+  icon-picker). No inputmode asks for an emoji keyboard, so the input can't hint at one."
   [value]
-  [:div.icon-field (field "Icon" "icon" value {:size 4 :autocomplete "off"})])
+  [:div.icon-field
+   (field "Icon" "icon" value {:size 4 :autocomplete "off"})
+   [:button.icon-button {:type "button" :title "Find an emoji" :aria-label "Find an emoji"}
+    search-icon]])
 
 
 (def icon-picker
   "The emoji picker every icon field on the page shares, which the layout renders once,
   outside the live content, so that live renders don't send it. /js/icon-picker.js opens it
-  under the icon input clicked and fills that input with the emoji picked. Its search box
-  fetches up to five pages of matches from /emoji into #icon-results as you type, and when
-  the picker opens."
+  by the icon field whose button is clicked and fills its input with the emoji picked. Its
+  search box fetches up to five pages of matches from /emoji into #icon-results as you
+  type, and when the picker opens."
   (let [fetch "@get('/emoji?q=' + encodeURIComponent(el.value))"]
     [:div#icon-picker.icon-picker {:hidden true}
      [:input {:type "search" :placeholder "Search emoji" :aria-label "Search emoji" :autocomplete "off"

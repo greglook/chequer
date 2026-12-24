@@ -355,6 +355,7 @@
         (is (str/includes? new-page "id=\"icon-picker\""))
         (is (= 1 (count (re-seq #"id=\"icon-picker\"" plan-page))) "one picker for the page")
         (is (= 2 (count (re-seq #"class=\"icon-field\"" live))) "the plan's and the task's fields")
+        (is (= 2 (count (re-seq #"<button[^>]*aria-label=\"Find an emoji\"" live))) "each with a button")
         (is (not (str/includes? live "emoji-results")) "live renders don't send the picker")))))
 
 

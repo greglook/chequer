@@ -75,18 +75,12 @@ function toggleTheme() {
        [:button {:type "submit"} "Sign out"]])]])
 
 
-(def ^:private search-icon
-  "Magnifying glass icon for the search link."
-  (h/raw (str "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\">"
-              "<circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"M20 20l-4-4\"/></svg>")))
-
-
 (def ^:private sections
   "Navigation links as [href label uri-prefixes icon?]: a link is current when the request's
   uri starts with one of its prefixes. A link with an icon shows it in place of the label."
   [["/" "Lists" ["/lists" "/tasks"]]
    ["/plans" "Plans" ["/plans"]]
-   ["/search" "Search" ["/search"] search-icon]])
+   ["/search" "Search" ["/search"] web/search-icon]])
 
 
 (defn- nav-link

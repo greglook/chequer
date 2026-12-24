@@ -687,7 +687,25 @@ form.edit > button {
   justify-self: start;
 }
 
-/* Icon fields open the page's emoji picker, which icon-picker.js places by the input. */
+/* An icon input, and the button that finds an emoji for it. */
+.icon-field {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.25rem;
+}
+
+.icon-field label {
+  flex: 1;
+  min-width: 0;
+}
+
+.icon-field button {
+  flex: none;
+  min-width: 2.5rem;
+  min-height: 2.5rem;
+}
+
+/* The page's emoji picker, which icon-picker.js places by the input. */
 .icon-picker {
   position: fixed;
   z-index: 6;
