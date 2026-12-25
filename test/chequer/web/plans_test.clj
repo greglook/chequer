@@ -162,6 +162,10 @@
           (is (= 1 (count (re-seq (re-pattern (str "/plans/" pid "/history")) body))) "history is only in the menu")
           (is (= 1 (count (re-seq #"Delete this plan" body))) "delete is only in the menu")
           (is (= 2 (count (re-seq #"class=\"section-toggle\"" body))) "the section's title and the Tasks label collapse them")
+          (let [header (re-find (re-pattern (str "(?s)<header id=\"plan-section-" g "-header\".*?</header>")) body)
+                positions (map #(str/index-of header %) ["dir=up" "dir=down" "title=\"Edit\"" "More actions" "Delete this section"])]
+            (is (every? some? positions))
+            (is (apply < positions) "a section's move buttons come before edit, and delete is last in its menu"))
           (let [header (re-find (re-pattern (str "(?s)<header id=\"plan-" pid "-tasks-header\".*?</header>")) body)]
             (is (str/includes? header "<span class=\"title\">Tasks</span>") "unsectioned tasks have a label")
             (is (str/includes? header "(1)") "which counts them")

@@ -117,7 +117,11 @@
           (is (str/includes? body (str "id=\"list-" lid "\"")))
           (is (str/includes? body (str "id=\"list-" lid "-header\"")))
           (is (str/includes? body (str "id=\"list-section-" g "-header\"")))
-          (is (str/includes? body "data-task-count=\"2\"") "deleting the section confirms with its task count")
+          (is (str/includes? body "Delete this section and its 2 tasks?") "deleting the section confirms with its task count")
+          (let [header (re-find (re-pattern (str "(?s)<header id=\"list-section-" g "-header\".*?</header>")) body)
+                positions (map #(str/index-of header %) ["dir=up" "dir=down" "title=\"Edit\"" "More actions" "Delete completed" "Delete this section"])]
+            (is (every? some? positions))
+            (is (apply < positions) "a section's move buttons come before edit, and delete is last in its menu"))
           (is (str/includes? body "(0/2)") "the collapsed section counts its closed tasks")
           (is (str/includes? body (str "chequerCollapse.isCollapsed(&#39;list-" lid "&#39;, &#39;list-section-" g "&#39;)"))
               "a section starts collapsed or not by what the browser stored for its list")

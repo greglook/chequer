@@ -368,16 +368,6 @@
    pencil-icon])
 
 
-(defn delete-icon-button
-  "A red trash can button running the Datastar expression click, with extra attrs."
-  ([click] (delete-icon-button click {}))
-  ([click attrs]
-   [:button.icon-button.danger (merge {:type "button" :title "Delete" :aria-label "Delete"
-                                       :data-on:click click}
-                                      attrs)
-    trash-icon]))
-
-
 (defn more-menu
   "A dropdown menu of items behind a vertical triple-dot button. Menus share a name so
   that the browser keeps only one open at a time."

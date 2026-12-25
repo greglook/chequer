@@ -10,7 +10,7 @@
     [chequer.markdown :as md]
     [chequer.time :as time]
     [chequer.users :as users]
-    [chequer.web.common :as web :refer [action delete-icon-button delete-menu-item edit-form
+    [chequer.web.common :as web :refer [action delete-menu-item edit-form
                                         edit-icon-button edit-toggle errors-el escape-expr field
                                         html html-response
                                         icon-field more-menu move-buttons mutate raw
@@ -165,7 +165,7 @@
 (defn- render-section-header
   "#list-section-<id>-header: the section's title and controls. Collapsed, it counts the
   section's closed tasks of its counts out of task-count. Deleting confirms with the number of
-  tasks, from data-task-count, that go with it."
+  tasks that go with it."
   [list-id section counts task-count]
   (let [id (:list.section/id section)
         path (str "/list-sections/" id)
@@ -175,13 +175,12 @@
       (web/collapse-toggle (str "list-" list-id) (str "list-section-" id) (:list.section/icon section) (:list.section/title section)
                            (str (closed-count counts) "/" task-count))
       [:span.controls
-       (edit-icon-button signal)
        (move-buttons path)
-       (delete-icon-button (str "confirm('Delete this section and its ' + el.dataset.taskCount + ' task(s)?') && "
-                                "@delete('" path "')")
-                           {:data-task-count (str task-count)})
+       (edit-icon-button signal)
        (more-menu
-         (delete-completed-menu-item (:completed counts 0) (str path "/completed")))]]
+         (delete-completed-menu-item (:completed counts 0) (str path "/completed"))
+         (delete-menu-item (str "Delete this section and its " task-count " task" (when (not= 1 task-count) "s") "?")
+                           path))]]
      (edit-form signal path
                 (field "Title" "title" (:list.section/title section) {:required true})
                 (icon-field (:list.section/icon section))

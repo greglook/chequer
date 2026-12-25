@@ -7,7 +7,7 @@
     [chequer.live :as live]
     [chequer.markdown :as md]
     [chequer.web.common :as web
-     :refer [action confirmed delete-icon-button delete-menu-item
+     :refer [action delete-menu-item
              edit-form edit-icon-button edit-toggle errors-el field
              html html-response icon-field more-menu move-buttons mutate raw
              text-response toggle-signal]]
@@ -68,9 +68,9 @@
      [:h2
       (web/collapse-toggle (str "plan-" plan-id) (str "plan-section-" id) (:plan.section/icon section) (:plan.section/title section) task-count)
       [:span.controls
-       (edit-icon-button signal)
        (move-buttons path)
-       (delete-icon-button (confirmed "Delete this section and its tasks?" (str "@delete('" path "')")))]]
+       (edit-icon-button signal)
+       (more-menu (delete-menu-item "Delete this section and its tasks?" path))]]
      (edit-form signal path
                 (field "Title" "title" (:plan.section/title section) {:required true})
                 (icon-field (:plan.section/icon section))

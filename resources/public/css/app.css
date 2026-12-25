@@ -435,10 +435,6 @@ button.icon-button svg {
   stroke-linejoin: round;
 }
 
-button.icon-button.danger {
-  color: var(--danger);
-}
-
 .controls {
   display: flex;
   flex-wrap: wrap;
