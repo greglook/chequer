@@ -19,6 +19,15 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The version is derived from the history and tags.
+          fetch-depth: 0
+
+      - name: Determine version
+        id: version
+        run: |
+          version="$(bin/build version)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Generate image metadata
         id: meta
@@ -50,6 +59,9 @@ jobs:
           context: .
           file: Containerfile
           push: true
+          build-args: |
+            CHEQUER_VERSION=${{ steps.version.outputs.version }}
+            CHEQUER_COMMIT=${{ github.sha }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha

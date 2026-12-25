@@ -73,6 +73,7 @@
         (sessions/create-session! d user-id 60000)
         (sessions/create-session! d user-id -1)
         (let [lines (scrape-lines (metrics/metrics) d)]
+          (is (contains? lines "chequer_info{version=\"dev\"} 1"))
           (is (contains? lines "chequer_users 1"))
           (is (contains? lines "chequer_sessions 1") "expired sessions don't count")
           (is (contains? lines "chequer_plans 0"))

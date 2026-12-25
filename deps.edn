@@ -102,5 +102,7 @@
                                  :git/tag "v0.4.6"
                                  :git/sha "29c92b7a30824230cb7930064a50a4fb89490db7"}}}
 
+  ;; bin/build generates the version resource in target/resources.
   :release
-  {:jvm-opts [#_"-Dmalli.registry/type=custom"]}}}
+  {:jolt/build {:embed ["target/resources"]}
+   :jvm-opts [#_"-Dmalli.registry/type=custom"]}}}

@@ -8,6 +8,7 @@
     [chequer.db :as db]
     [chequer.live :as live]
     [chequer.time :as time]
+    [chequer.version :as version]
     [clojure.string :as str]
     [jolt.fs :as fs]
     [jolt.host :as host]))
@@ -152,6 +153,17 @@
 
 ;; ## Collected Metrics
 
+(defn- version-families
+  "Metrics of the running version of Chequer."
+  []
+  (let [{:keys [version commit date]} (version/info)]
+    [["chequer_info" :gauge "Version of Chequer."
+      [[(cond-> [[:version version]]
+          commit (conj [:commit commit])
+          date (conj [:build_date date]))
+        1]]]]))
+
+
 (defn- server-families
   "Metrics of the HTTP server, from its stats, which are nil until it has started."
   [{:keys [connections active faults]}]
@@ -271,7 +283,8 @@
   server stats."
   [m {:keys [db live server-stats]}]
   (format-metrics
-    (concat (request-families m)
+    (concat (version-families)
+            (request-families m)
             (server-families server-stats)
             (live-families live)
             (process-families m)

@@ -36,7 +36,11 @@ RUN jolt path > /dev/null
 COPY bin ./bin
 COPY resources ./resources
 COPY src ./src
-RUN bin/build release
+
+# The repository isn't copied in, so its version has to be passed; see bin/build.
+ARG CHEQUER_VERSION=unknown
+ARG CHEQUER_COMMIT=unknown
+RUN CHEQUER_VERSION="$CHEQUER_VERSION" CHEQUER_COMMIT="$CHEQUER_COMMIT" bin/build release
 
 
 ## Runtime stage: the binary plus the shared libraries it loads at runtime.

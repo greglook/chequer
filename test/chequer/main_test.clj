@@ -13,6 +13,7 @@
   (is (= {:command :server} (main/parse-args ["server"])))
   (is (= {:command :validate} (main/parse-args ["validate"])))
   (is (= {:command :migrate} (main/parse-args ["migrate"])))
+  (is (= {:command :version} (main/parse-args ["version"])))
   (is (= {:command :backup :dest "out.db"} (main/parse-args ["backup" "out.db"]))))
 
 
@@ -21,6 +22,10 @@
   (is (= {:command :server :config "b.ini"} (main/parse-args ["server" "--config=b.ini"])))
   (is (= {:command :backup :config "a.ini" :dest "out.db"}
          (main/parse-args ["backup" "out.db" "-c" "a.ini"]))))
+
+
+(deftest version-needs-no-config
+  (is (= "chequer dev\n" (with-out-str (main/-main "-c" "/nonexistent/config.ini" "version")))))
 
 
 (deftest parse-args-help

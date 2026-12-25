@@ -5,11 +5,36 @@ set -e
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
+# The version to build: the release tag of the current commit, or a description relative to
+# the last one, like 1.0.0-3-gabc1234. A container build has no repository, so there these
+# come from the environment.
+build-version() {
+    if [[ -n $CHEQUER_VERSION ]]; then
+        echo "$CHEQUER_VERSION"
+    else
+        git describe --tags --match '[0-9]*.[0-9]*.[0-9]*' --dirty 2> /dev/null \
+            || echo "0.0.0-$(git rev-list --count HEAD)-g$(git describe --always --exclude '*' --dirty)"
+    fi
+}
+
+build-commit() {
+    echo "${CHEQUER_COMMIT:-$(git rev-parse HEAD)}"
+}
+
 if [[ $1 = clean ]]; then
     rm -rf target
 
+elif [[ $1 = version ]]; then
+    build-version
+
 elif [[ $1 = release ]]; then
     shift
+    version="$(build-version)"
+    commit="$(build-commit)"
+    mkdir -p target/resources/chequer
+    printf '{:version "%s", :commit "%s", :date "%s"}\n' \
+        "$version" "$commit" "$(date -u +%F)" \
+        > target/resources/chequer/version.edn
     exec jolt -A:release build \
         --boot small \
         --closed-world \
@@ -22,7 +47,12 @@ elif [[ $1 = release ]]; then
 elif [[ $1 = image ]]; then
     shift
     ns="${1:-localhost}"
-    podman build --format docker --tag "${ns}/chequer:dev" .
+    version="$(build-version)"
+    commit="$(build-commit)"
+    podman build --format docker --tag "${ns}/chequer:dev" \
+        --build-arg CHEQUER_VERSION="$version" \
+        --build-arg CHEQUER_COMMIT="$commit" \
+        .
     if [[ $2 = --push ]]; then
         podman push "${ns}/chequer:dev"
     fi

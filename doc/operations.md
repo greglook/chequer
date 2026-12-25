@@ -47,6 +47,8 @@ The binary takes a subcommand:
 - `migrate` applies pending migrations and lists the ones it applied. The
   server does this on startup too, so running it separately is optional.
 - `backup DEST` writes a copy of the database to the file `DEST`.
+- `version` prints the version, and the commit and date it was built from. The
+  server also logs this when it starts.
 
 The config file comes from `--config`, then the `CHEQUER_CONFIG` environment
 variable, and finally `config.ini` in the working directory.
@@ -274,6 +276,7 @@ respond /metrics 404
 
 | Metric                                  | Type      | Labels                      | Description |
 |-----------------------------------------|-----------|-----------------------------|-------------|
+| `chequer_info`                          | gauge     | `version`, `commit`, `build_date` | Always 1, labelled with the version of Chequer and what it was built from. |
 | `chequer_http_requests_total`           | counter   | `method`, `route`, `status` | Requests served. |
 | `chequer_http_request_duration_seconds` | histogram | `method`, `route`           | Time to handle requests, not counting the time to send the response. |
 | `chequer_http_connections`              | gauge     |                             | Open connections. |

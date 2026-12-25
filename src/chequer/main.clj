@@ -1,5 +1,5 @@
 (ns chequer.main
-  "Command line entry point: subcommands (server, validate, migrate, backup), config loading and process lifecycle."
+  "Command line entry point: subcommands (server, validate, migrate, backup, version), config loading and process lifecycle."
   (:require
     [chequer.auth :as auth]
     [chequer.config :as config]
@@ -7,6 +7,7 @@
     [chequer.db :as db]
     [chequer.oidc :as oidc]
     [chequer.time :as time]
+    [chequer.version :as version]
     [clojure.string :as str]
     [clojure.tools.cli :as cli]
     [clojure.tools.logging :as log]
@@ -25,7 +26,8 @@
   {"server" {:args "" :doc "Run the Chequer server"}
    "validate" {:args "" :doc "Check that the server is ready to run, reporting each check"}
    "migrate" {:args "" :doc "Apply pending database migrations, reporting which were applied"}
-   "backup" {:args " DEST" :doc "Write a backup of the database to the file DEST"}})
+   "backup" {:args " DEST" :doc "Write a backup of the database to the file DEST"}
+   "version" {:args "" :doc "Print the version of Chequer"}})
 
 
 (defn- usage
@@ -38,8 +40,8 @@
 
 
 (defn parse-args
-  "Parse command line args into {:command :server|:validate|:migrate|:backup :config path :dest path},
-  {:help usage} or {:errors [...]}."
+  "Parse command line args into {:command :server|:validate|:migrate|:backup|:version :config path
+  :dest path}, {:help usage} or {:errors [...]}."
   [args]
   (let [{:keys [options arguments errors summary]} (cli/parse-opts args cli-options)
         [command & more] arguments
@@ -83,6 +85,7 @@
   "Start the server and run until interrupted. The process exits on SIGINT or SIGTERM
   without returning from the park, so the system is stopped by a shutdown hook."
   [cfg]
+  (log/info (str "Starting " (version/format-info (version/info))))
   (let [{:keys [host port]} (get-in cfg [:server :listen])
         sys (try
               (core/start! cfg)
@@ -281,6 +284,7 @@
     (cond
       help (println help)
       errors (apply fail errors)
+      (= :version command) (println (version/format-info (version/info)))
       (= :validate command) (run-validate parsed)
       :else
       (let [cfg (load-cfg parsed)]

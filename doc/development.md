@@ -27,6 +27,7 @@ takes a subcommand:
 - `validate` checks that the config, database and auth settings are ready for the server, exiting with status 1 if not.
 - `migrate` applies pending migrations to the configured database and lists the ones applied.
 - `backup DEST` writes a copy of the configured database to the file `DEST`, refusing to overwrite it.
+- `version` prints the version, which is `dev` when running from source.
 
 ```sh
 bin/run migrate
@@ -113,5 +114,11 @@ runs from any directory. To build the container image instead:
 ```sh
 bin/build image [--push]
 ```
+
+The version baked into the binary comes from the repository's tags: `1.0.0` when building the commit with that
+tag, or something like `1.0.0-3-gabc1234` for the third commit after it, with `-dirty` added if there are
+uncommitted changes. `bin/build version` prints it. To make a release, push a tag like `1.0.0`. The container
+build can't see the repository, so a plain `podman build` reports its version as `unknown` unless it's passed
+`CHEQUER_VERSION` and `CHEQUER_COMMIT` build arguments, as `bin/build image` does.
 
 See [operations.md](operations.md) for running and configuring either one.
