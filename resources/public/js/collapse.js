@@ -47,12 +47,13 @@ var chequerCollapse = (function () {
     write(owner, sections);
   }
 
-  // Collapse or expand every section of owner on the page, those marked data-collapse-owner.
+  // Collapse or expand every section of owner on the page, those marked data-collapse-owner,
+  // whose data-collapse-id is the element id they're stored by.
   function setAll(owner, collapsed) {
     var sections = [];
     if (collapsed) {
       var els = document.querySelectorAll('[data-collapse-owner="' + owner + '"]');
-      for (var i = 0; i < els.length; i++) sections.push(els[i].id);
+      for (var i = 0; i < els.length; i++) sections.push(els[i].dataset.collapseId);
     }
     write(owner, sections);
   }

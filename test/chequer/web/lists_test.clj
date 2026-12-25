@@ -129,6 +129,14 @@
           (is (= 1 (count (re-seq (re-pattern (str "/lists/" lid "/archive")) body))) "archive is only in the menu")
           (is (= 1 (count (re-seq #"Delete this list" body))) "delete is only in the menu")
           (is (str/includes? body "0 of 3 done"))
+          (let [header (re-find (re-pattern (str "(?s)<header id=\"list-" lid "-tasks-header\".*?</header>")) body)]
+            (is (str/includes? header "<span class=\"title\">Tasks</span>") "unsectioned tasks have a label")
+            (is (str/includes? header "(0/1)") "which counts the closed ones")
+            (is (not (str/includes? header "/move")) "but can't be moved"))
+          (is (str/includes? body (str "chequerCollapse.isCollapsed(&#39;list-" lid "&#39;, &#39;list-" lid "-tasks&#39;)")))
+          (is (= [(str "list-" lid "-tasks") (str "list-section-" g)]
+                 (map second (re-seq #"data-collapse-id=\"([^\"]+)\"" body)))
+              "collapsing all sections remembers them by these ids")
           (is (< (str/index-of body "Passport") (str/index-of body "Clothes")) "unsectioned tasks come first"))
         (is (= 404 (:status (request h :get "/lists/999"))))))))
 
@@ -210,7 +218,7 @@
             gid (:id (db/q1 (:db sys) ["SELECT id FROM list_section"]))
             _ (request h :post (str "/lists/" lid "/tasks") {:signals {:title "Socks" :section (str gid)}})
             _ (request h :post (str "/lists/" lid "/tasks") {:signals {:title "Shirts" :section (str gid)}})
-            [_ socks shirts] (task-ids sys)
+            [passport socks shirts] (task-ids sys)
             streams (repeatedly 2 #(:body (request h :get (str "/lists/" lid "?datastar-sse=true&datastar-selector=%23live"))))]
         (try
           (doseq [ch streams]
@@ -225,6 +233,12 @@
               (is (= #{(str "task-" socks) (str "list-" lid "-header") (str "list-section-" gid "-header")}
                      (part-ids frame)))
               (is (str/includes? frame "(1/2)") "the section counts its closed tasks")))
+          (testing "completing an unsectioned task updates the Tasks label"
+            (is (ok? (request h :post (str "/tasks/" passport "/state?to=completed"))))
+            (doseq [ch streams]
+              (let [frame (take-frame ch)]
+                (is (str/includes? frame (str "id=\"list-" lid "-tasks-header\"")))
+                (is (str/includes? frame "(1/1)")))))
           (testing "renaming a task sends only the task"
             (is (ok? (request h :put (str "/tasks/" shirts) {:signals {:title "Shirts x3"}})))
             (doseq [ch streams]

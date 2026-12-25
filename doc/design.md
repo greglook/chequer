@@ -56,7 +56,8 @@ list never changes that list.
 - **Display order:** within a plan or list, unsectioned tasks are shown
   first (ordered among themselves), followed by the sections in order, each
   containing its tasks in order. Section order and unsectioned-task order are
-  independent sequences.
+  independent sequences. The UI shows the unsectioned tasks under a "Tasks"
+  label that collapses like a section but can't be edited, moved or deleted.
 - **Text:** titles are short single-line plain text. Descriptions support
   markdown and are sanitized when rendered to HTML.
 - **Icons:** a single emoji, typed in or chosen from a picker opened by the

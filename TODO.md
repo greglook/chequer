@@ -13,7 +13,6 @@ A list of miscellaneous items I notice that I want to fix later.
 - Add MCP endpoints
 
 ## UI
-- The top section of un-categorized tasks should be collapsible but not movable
 - Copy list task to plan (or update matching task)
 - Copy list section to plan (or update matching tasks)
 

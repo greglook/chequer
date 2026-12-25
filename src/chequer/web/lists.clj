@@ -229,6 +229,24 @@
      [new-task-form list-id id]]))
 
 
+(defn- unsectioned-header-view
+  "#list-<id>-tasks-header, re-rendered like section-header-view."
+  [{:chequer/keys [db live]} list-id task-count]
+  @(live/cell live [:list list-id :header])
+  (web/unsectioned-header (str "list-" list-id)
+                          (str (closed-count (lists/load-unsectioned-counts db list-id)) "/" task-count)))
+
+
+(defn- render-unsectioned
+  "The virtual section, always first, of the tasks that aren't in a section."
+  [src list-id task-ids v]
+  (let [owner (str "list-" list-id)]
+    [:section.list-section.unsectioned (web/collapsible owner (web/unsectioned-id owner))
+     [unsectioned-header-view src list-id (count task-ids)]
+     (task-list src list-id nil task-ids v)
+     [new-task-form list-id nil]]))
+
+
 (defn- add-plans-signal
   "Local signal name showing the add-plans panel of list list-id."
   [list-id]
@@ -399,8 +417,7 @@
   (if-let [{:keys [unsectioned sections]} (lists/load-list-structure db list-id)]
     (list [header-view src list-id v]
           (add-plans-panel list-id (plans/list-plans db (:me v)))
-          (task-list src list-id nil unsectioned v)
-          [new-task-form list-id nil]
+          [render-unsectioned src list-id unsectioned v]
           (map #(vector render-section src list-id % v) sections)
           [:form.new-section {:data-on:submit (str (action "post" (str "/lists/" list-id "/sections")) "; el.reset()")}
            (field [:span.visually-hidden "New section"] "title" nil {:required true :placeholder "Add a section"})

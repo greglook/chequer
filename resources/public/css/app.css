@@ -1376,6 +1376,23 @@ h2 > button.section-toggle:focus-visible {
   transform: rotate(-90deg);
 }
 
+/* The label of the tasks in no section, set apart from the titles people give sections. */
+.unsectioned {
+  margin-top: 1.25rem;
+}
+
+.unsectioned .section-toggle .title {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.unsectioned .section-toggle .count {
+  font-size: 0.9rem;
+}
+
 .list-section.collapsed > ul.tasks,
 .list-section.collapsed > form.new-task,
 .plan-section.collapsed > ul.plan-tasks,

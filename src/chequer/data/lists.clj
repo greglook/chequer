@@ -409,6 +409,14 @@
         (db/q db ["SELECT state, count(*) AS n FROM task WHERE section_id = ? GROUP BY state" id])))
 
 
+(defn load-unsectioned-counts
+  "{state n} for the tasks of list id that aren't in a section."
+  [db id]
+  (into (zipmap states (repeat 0))
+        (map (juxt (comp keyword :state) :n))
+        (db/q db ["SELECT state, count(*) AS n FROM task WHERE list_id = ? AND section_id IS NULL GROUP BY state" id])))
+
+
 (defn load-list-structure
   "{:unsectioned [task-id] :sections [{:section g :task-ids [...]}]} for list id in display order,
   or nil."

@@ -494,6 +494,8 @@
   [owner element-id]
   (let [signal (collapse-signal element-id)]
     {:data-collapse-owner owner
+     ;; Not an id, which would make the whole section one part to patch.
+     :data-collapse-id element-id
      :data-signals__ifmissing (str "{" signal ": chequerCollapse.isCollapsed('" owner "', '" element-id "')}")
      :data-class:collapsed (str "$" signal)}))
 
@@ -510,9 +512,25 @@
                              :data-on:click (str signal " = !" signal "; "
                                                  "chequerCollapse.set('" owner "', '" element-id "', " signal ")")}
      [:span.chevron chevron-icon]
-     [:span.icon icon]
+     (when icon [:span.icon icon])
      [:span.title title]
      [:span.count {:data-show signal :style "display: none"} (str "(" task-count ")")]]))
+
+
+(defn unsectioned-id
+  "The element id of the virtual section holding the unsectioned tasks of owner."
+  [owner]
+  (str owner "-tasks"))
+
+
+(defn unsectioned-header
+  "#<owner>-tasks-header: the label of the unsectioned tasks of owner, which collapses them
+  like a section's title. They aren't a real section, so there's nothing to edit, move or
+  delete."
+  [owner task-count]
+  (let [id (unsectioned-id owner)]
+    [:header {:id (str id "-header")}
+     [:h2 (collapse-toggle owner id nil "Tasks" task-count)]]))
 
 
 (def ^:private collapse-all-icon

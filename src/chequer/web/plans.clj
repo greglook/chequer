@@ -101,6 +101,16 @@
      [new-task-form plan-id id]]))
 
 
+(defn- render-unsectioned
+  "The virtual section, always first, of the tasks that aren't in a section."
+  [src plan-id task-ids]
+  (let [owner (str "plan-" plan-id)]
+    [:section.plan-section.unsectioned (web/collapsible owner (web/unsectioned-id owner))
+     [web/unsectioned-header owner (count task-ids)]
+     (task-list src plan-id nil task-ids)
+     [new-task-form plan-id nil]]))
+
+
 (defn- render-header
   "#plan-<id>-header: the title, description, controls and an inline edit form."
   [p]
@@ -144,8 +154,7 @@
   @(live/cell live [:plan plan-id :structure])
   (if-let [{:keys [unsectioned sections]} (plans/load-plan-structure db plan-id)]
     (list [header-view src plan-id]
-          (task-list src plan-id nil unsectioned)
-          [new-task-form plan-id nil]
+          [render-unsectioned src plan-id unsectioned]
           (map #(vector render-section src plan-id %) sections)
           [:form.new-section {:data-on:submit (str (action "post" (str "/plans/" plan-id "/sections")) "; el.reset()")}
            (field [:span.visually-hidden "New section"] "title" nil {:required true :placeholder "Add a section"})

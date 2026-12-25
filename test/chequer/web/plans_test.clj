@@ -161,7 +161,15 @@
               "collapse, expand and edit are in the menu too, for narrow screens")
           (is (= 1 (count (re-seq (re-pattern (str "/plans/" pid "/history")) body))) "history is only in the menu")
           (is (= 1 (count (re-seq #"Delete this plan" body))) "delete is only in the menu")
-          (is (str/includes? body "class=\"section-toggle\"") "the section's title collapses it")
+          (is (= 2 (count (re-seq #"class=\"section-toggle\"" body))) "the section's title and the Tasks label collapse them")
+          (let [header (re-find (re-pattern (str "(?s)<header id=\"plan-" pid "-tasks-header\".*?</header>")) body)]
+            (is (str/includes? header "<span class=\"title\">Tasks</span>") "unsectioned tasks have a label")
+            (is (str/includes? header "(1)") "which counts them")
+            (is (not (str/includes? header "/move")) "but can't be moved"))
+          (is (str/includes? body (str "chequerCollapse.isCollapsed(&#39;plan-" pid "&#39;, &#39;plan-" pid "-tasks&#39;)")))
+          (is (= [(str "plan-" pid "-tasks") (str "plan-section-" g)]
+                 (map second (re-seq #"data-collapse-id=\"([^\"]+)\"" body)))
+              "collapsing all sections remembers them by these ids")
           (is (< (str/index-of body "Passport") (str/index-of body "Clothes")) "unsectioned tasks come first"))
         (is (= 404 (:status (request h :get "/plans/999"))))))))
 
