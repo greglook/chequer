@@ -4,7 +4,6 @@ A list of miscellaneous items I notice that I want to fix later.
 
 ## Framework
 - Pre-compress the datastar JS file and serve it directly if the request accepts gzip?
-- Serve a prometheus-style metrics endpoint
 - Add per-user API token auth
 
 ## HTTP

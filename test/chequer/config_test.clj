@@ -40,6 +40,7 @@ header=X-Remote-User
                    :time-zone "UTC"}
           :database {:path "chequer.db"}
           :icons {:auto? true}
+          :metrics {:token nil}
           :auth {:mode :single
                  :single {:name "owner" :title "Owner"}
                  :proxy {:header nil :trusted-proxies ["127.0.0.1" "::1"]}
@@ -88,6 +89,13 @@ header=X-Remote-User
     (is (true? (auto-set "true")))
     (is (false? (auto-set "false")))
     (is (thrown-with-msg? Exception #"expected true or false" (auto-set "maybe")))))
+
+
+(deftest metrics-token-is-optional-but-not-blank
+  (let [token #(get-in (config/validate-config (config/normalize %)) [:metrics :token])]
+    (is (nil? (token {})))
+    (is (= "s3cret" (token {"metrics" {"token" "s3cret"}})))
+    (is (thrown-with-msg? Exception #"Invalid configuration" (token {"metrics" {"token" ""}})))))
 
 
 (deftest trusted-proxies-split-on-commas

@@ -59,6 +59,24 @@
           routes)))
 
 
+(defn- pattern-path
+  "Format a route pattern as a path, e.g. /plans/:id/tasks. An optional slug is left out."
+  [pattern]
+  (str "/" (str/join "/" (map #(if (vector? %) (first %) %) pattern))))
+
+
+(defn route-path
+  "The pattern of the route for method and path, as a path such as /plans/:id, or nil if
+  there is none. A path which only has routes for other methods gives one of those."
+  [routes method path]
+  (let [segments (split-path path)
+        matching (filter (fn [[_ pattern _]] (match-segments pattern segments)) routes)
+        [_ pattern] (or (some (fn [[m :as route]] (when (= m method) route)) matching)
+                        (first matching))]
+    (when pattern
+      (pattern-path pattern))))
+
+
 (defn handler
   "Ring handler dispatching on request method and uri. Matched params are merged
   into the request as :params."

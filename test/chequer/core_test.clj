@@ -4,23 +4,26 @@
     [chequer.core :as core]
     [chequer.db :as db]
     [chequer.live :as live]
+    [chequer.metrics :as metrics]
     [chequer.test-helpers :as helpers]
     [clojure.string :as str]
     [clojure.test :refer [deftest is]]
     [clojure.tools.logging :as log]
-    [clojure.tools.logging.impl :as log-impl]))
+    [clojure.tools.logging.impl :as log-impl]
+    [jolt.http-client :as http]))
 
 
 (defn- with-handler
-  "Call f with a ring handler over a migrated temp database."
-  [f]
+  "Call f with a ring handler over a migrated temp database. The parsed ini data is added
+  to the configuration."
+  [f & [ini]]
   (let [path (helpers/temp-db-path)
         d (db/open path)
-        cfg (config/normalize {"database" {"path" path}})
+        cfg (config/normalize (assoc ini "database" {"path" path}))
         l (live/live)]
     (try
       (db/migrate! d)
-      (f (core/handler {:db d :cfg cfg :live l}))
+      (f (core/handler {:db d :cfg cfg :live l :metrics (metrics/metrics)}))
       (finally
         (live/stop! l)
         (db/close! d)
@@ -47,9 +50,35 @@
     (fn [h]
       (let [r (get-uri h "/healthz")]
         (is (= 200 (:status r)))
-        (is (str/starts-with? (:body r) "ok\n"))
-        (is (str/includes? (:body r) "\nstreams=0\n"))
-        (is (re-find #"\ncache .*hits=\d+" (:body r)))))))
+        (is (= "ok\n" (:body r)))))))
+
+
+(deftest metrics-page-is-prometheus-text
+  (with-handler
+    (fn [h]
+      (let [r (get-uri h "/metrics")]
+        (is (= 200 (:status r)))
+        (is (= "text/plain; version=0.0.4; charset=utf-8" (get-in r [:headers "Content-Type"])))
+        (is (str/includes? (:body r) "\nchequer_live_streams 0\n"))))))
+
+
+(deftest metrics-page-checks-a-configured-token
+  (with-handler
+    (fn [h]
+      (let [fetch #(h {:request-method :get :uri "/metrics" :headers %})]
+        (doseq [headers [{}
+                         {"authorization" "Bearer wrong!"}
+                         {"authorization" "Bearer "}
+                         {"authorization" "s3cret"}
+                         {"authorization" "Basic s3cret"}]
+                :let [r (fetch headers)]]
+          (is (= 401 (:status r)) headers)
+          (is (= "Bearer" (get-in r [:headers "WWW-Authenticate"])))
+          (is (not (str/includes? (:body r) "chequer_"))))
+        (is (= 200 (:status (fetch {"authorization" "Bearer s3cret"}))))
+        (is (= 200 (:status (fetch {"authorization" "bearer s3cret"}))) "the scheme ignores case")
+        (is (= 200 (:status (h {:request-method :get :uri "/healthz" :headers {}}))))))
+    {"metrics" {"token" "s3cret"}}))
 
 
 (deftest healthz-rejects-other-methods
@@ -166,6 +195,28 @@
       (is (= cfg (:cfg sys)))
       (is (= (count db/migration-files) (:user_version (db/q1 (:db sys) ["PRAGMA user_version"])))
           "migrated on start")
+      (finally
+        (core/stop! sys)
+        (helpers/delete-db-files path)))))
+
+
+(deftest a-running-server-reports-its-requests
+  (let [path (helpers/temp-db-path)
+        sys (core/start! (config/normalize {"database" {"path" path}
+                                            "server" {"listen" "127.0.0.1:0"}}))
+        fetch #(http/get (str "http://127.0.0.1:" (:port (:server sys)) %) {:throw-exceptions false})]
+    (try
+      (run! fetch ["/plans/123" "/plans/456-foo" "/css/app.css" "/css/nope.css" "/wp-login.php"])
+      (let [{:keys [status body]} (fetch "/metrics")]
+        (is (= 200 status))
+        (doseq [line ["chequer_http_requests_total{method=\"get\",route=\"/plans/:id\",status=\"404\"} 2"
+                      "chequer_http_requests_total{method=\"get\",route=\"static\",status=\"200\"} 1"
+                      "chequer_http_requests_total{method=\"get\",route=\"static\",status=\"404\"} 1"
+                      "chequer_http_requests_total{method=\"get\",route=\"unmatched\",status=\"404\"} 1"
+                      "chequer_http_request_duration_seconds_count{method=\"get\",route=\"/plans/:id\"} 2"
+                      "chequer_http_requests_active 1"
+                      "chequer_http_server_faults_total 0"]]
+          (is (str/includes? body (str "\n" line "\n")) line)))
       (finally
         (core/stop! sys)
         (helpers/delete-db-files path)))))

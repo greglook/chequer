@@ -92,6 +92,7 @@ them all with their defaults.
 |                 | `time-zone`       | `UTC`                    | Time zone for display when the browser doesn't report one. |
 | `[database]`    | `path`            | `chequer.db`             | Path to the SQLite database file. Created if missing. |
 | `[icons]`       | `auto`            | `true`                   | Whether a new plan, list, section, or task created without an icon gets one that suits its title: `true` or `false`. |
+| `[metrics]`     | `token`           | (none)                   | Bearer token required to read `/metrics`. Without it, the metrics need no authentication. |
 | `[auth]`        | `mode`            | `single`                 | One of `single`, `proxy`, or `oidc`. |
 | `[auth.single]` | `name`            | `owner`                  | Handle of the owner user. |
 |                 | `title`           | `Owner`                  | Display name of the owner user. |
@@ -233,8 +234,74 @@ invalidates logins in progress, not existing sessions.
 ## Health check
 
 `GET /healthz` needs no authentication. It returns `200` with `ok` once the
-database answers, followed by the number of open live-update streams and
-render cache counters.
+database answers.
+
+
+## Metrics
+
+`GET /metrics` serves metrics in the Prometheus text format:
+
+```yaml
+scrape_configs:
+  - job_name: chequer
+    static_configs:
+      - targets: ["127.0.0.1:3000"]
+```
+
+**The endpoint needs no authentication by default**, in any auth mode. It never
+includes names, titles, or ids, but it does show how much the app is used,
+including counts of private plans and lists. If the app is reachable from
+outside, set a token, such as one from `openssl rand -hex 32`:
+
+```ini
+[metrics]
+token = ...
+```
+
+Requests without the token then get `401 Unauthorized`. Give Prometheus the same
+token in the scrape config:
+
+```yaml
+    authorization:
+      credentials_file: /etc/prometheus/chequer-token
+```
+
+Alternatively, block the path in the reverse proxy. For example, with Caddy:
+
+```caddy
+respond /metrics 404
+```
+
+| Metric                                  | Type      | Labels                      | Description |
+|-----------------------------------------|-----------|-----------------------------|-------------|
+| `chequer_http_requests_total`           | counter   | `method`, `route`, `status` | Requests served. |
+| `chequer_http_request_duration_seconds` | histogram | `method`, `route`           | Time to handle requests, not counting the time to send the response. |
+| `chequer_http_connections`              | gauge     |                             | Open connections. |
+| `chequer_http_requests_active`          | gauge     |                             | Requests in flight, including open live-update streams. |
+| `chequer_http_server_faults_total`      | counter   |                             | Internal faults the HTTP server recovered from. |
+| `chequer_live_streams`                  | gauge     |                             | Open live-update streams. |
+| `chequer_render_cache_lookups_total`    | counter   | `result`                    | Render cache lookups: `hit`, `miss`, or `stale`. |
+| `chequer_render_cache_admitted_total`   | counter   |                             | Entries stored in the render cache. |
+| `chequer_render_cache_entries`          | gauge     |                             | Entries held in the render cache. |
+| `chequer_users`                         | gauge     |                             | Users. |
+| `chequer_sessions`                      | gauge     |                             | Unexpired login sessions. |
+| `chequer_plans`                         | gauge     |                             | Plans. |
+| `chequer_plan_tasks`                    | gauge     |                             | Tasks in plans. |
+| `chequer_lists`                         | gauge     | `state`                     | Lists: `active` or `archived`. |
+| `chequer_list_tasks`                    | gauge     | `state`                     | Tasks in lists: `pending`, `completed`, or `skipped`. |
+| `chequer_database_size_bytes`           | gauge     |                             | Size of the database, not counting its write-ahead log. |
+| `jolt_info`                             | gauge     | `version`                   | Always 1, labelled with the Jolt version. |
+| `jolt_heap_size_bytes`                  | gauge     |                             | Memory the heap holds from the operating system. |
+| `jolt_heap_allocated_bytes`             | gauge     |                             | Memory allocated to objects, including garbage. |
+| `jolt_gc_collections_total`             | counter   |                             | Garbage collections run. |
+| `jolt_gc_seconds_total`                 | counter   |                             | Time spent in garbage collection. |
+
+The standard `process_*` metrics for CPU, memory, open files, and start time are
+there too, though all but the start time are only available on Linux.
+
+The `route` label is the route's pattern, such as `/plans/:id`. Files under
+`/js/`, `/css/`, and `/img/` are all `static`, and paths with no route are
+`unmatched`. Counters start over when the server restarts.
 
 
 ## Backups

@@ -89,6 +89,7 @@
               :time-zone (get-ini "server" "time-zone" "UTC")}
      :database {:path (get-ini "database" "path" "chequer.db")}
      :icons {:auto? (parse-boolean-setting (get-ini "icons" "auto" "true"))}
+     :metrics {:token (get-ini "metrics" "token" nil)}
      :auth {:mode (keyword (get-ini "auth" "mode" "single"))
             :single {:name (get-ini "auth.single" "name" "owner")
                      :title (get-ini "auth.single" "title" "Owner")}
@@ -147,6 +148,8 @@
    [:server Server]
    [:database [:map [:path NonBlank]]]
    [:icons [:map [:auto? :boolean]]]
+   ;; Blank is invalid, so that an empty setting can't leave the metrics open by mistake.
+   [:metrics [:map [:token [:maybe NonBlank]]]]
    [:auth [:multi {:dispatch :mode}
            [:single (auth-schema :single)]
            [:proxy (auth-schema :proxy)]

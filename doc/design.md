@@ -15,7 +15,7 @@ Chequer is a simple web application that runs from a single binary and stores it
   updates delivered over server-sent events (SSE). There is no separate
   frontend build step.
 - **State:** A component system (`chequer.system`) defined in `chequer.core` holds the running components: the
-  database, the live-update state, the OIDC provider, the HTTP server, and the session sweeper. Each component
+  database, the live-update state, the request metrics, the OIDC provider, the HTTP server, and the session sweeper. Each component
   declares its `:deps`; the system starts them in dependency order and stops them in reverse.
 
 
@@ -374,6 +374,11 @@ lists are included but labelled as archived and ranked lower.
   it with `VACUUM INTO`.
 - **Backups:** documented as `VACUUM INTO` or the `sqlite3 .backup` command,
   both safe while the app is running.
+- **Metrics:** `/metrics` serves Prometheus metrics, without authentication
+  unless a bearer token is configured.
+  Requests are counted in memory as they are served; the rest is read at each
+  scrape. Labels only take values from fixed sets, so requests are labelled with
+  their route's pattern rather than their path.
 
 
 ## Configuration
@@ -388,6 +393,9 @@ The `ini` file has these sections and keys:
   - `path` - path to the SQLite file
 - `[icons]`
   - `auto` - whether to choose icons for new entities (default `true`)
+- `[metrics]`
+  - `token` - bearer token required to read `/metrics` (default none, which
+    leaves it open)
 - `[auth]`
   - `mode` - one of `single`, `proxy`, or `oidc`
 - `[auth.single]`

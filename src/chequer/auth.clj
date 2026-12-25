@@ -75,9 +75,11 @@
 
 
 (defn- bypass?
-  "True for paths served without authentication: the health check and static files."
+  "True for paths served without authentication: the health check, static
+  files, and metrics, which check their own token."
   [uri]
   (or (= uri "/healthz")
+      (= uri "/metrics")
       (str/starts-with? uri "/js/")
       (str/starts-with? uri "/css/")
       (str/starts-with? uri "/img/")))

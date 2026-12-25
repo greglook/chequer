@@ -66,6 +66,6 @@ Then open <http://localhost:3000>. Both start in single-user mode with no login.
 ## Documentation
 
 - [Operations](doc/operations.md) covers installation, the configuration reference, the auth modes (single user,
-  reverse proxy, and OIDC), backups, and upgrading.
+  reverse proxy, and OIDC), metrics, backups, and upgrading.
 - [Development](doc/development.md) explains how to run, test, and build from source.
 - [Design](doc/design.md) describes the data model and architecture.

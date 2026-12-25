@@ -73,6 +73,14 @@
   (is (= #{} (router/allowed-methods routes "/nope"))))
 
 
+(deftest route-path-names-the-pattern
+  (is (= "/" (router/route-path routes :get "/")))
+  (is (= "/plans/:id" (router/route-path routes :get "/plans/7")))
+  (is (= "/lists/:id" (router/route-path [[:get ["lists" [:id :slug]] h-show]] :get "/lists/5-foo")))
+  (is (= "/plans/:id" (router/route-path routes :post "/plans/7")) "a route for another method")
+  (is (nil? (router/route-path routes :get "/nope"))))
+
+
 (deftest handler-dispatches-with-params-on-request
   (let [seen (atom nil)
         h (router/handler [[:get ["plans" :id] (fn [req] (reset! seen (:params req)) {:status 200})]])]

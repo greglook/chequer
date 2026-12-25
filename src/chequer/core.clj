@@ -2,8 +2,10 @@
   "System wiring: the ring handler, middleware, and the system of components which\n  hold the application's state, from the database to the HTTP server."
   (:require
     [chequer.auth :as auth]
+    [chequer.crypto :as crypto]
     [chequer.db :as db]
     [chequer.live :as live]
+    [chequer.metrics :as metrics]
     [chequer.oidc :as oidc]
     [chequer.router :as router]
     [chequer.sessions :as sessions]
@@ -23,21 +25,43 @@
 
 
 (defn- healthz
-  "GET /healthz handler: 200 ok once the database answers SELECT 1, followed by the open
-  stream count and the component cache's counters."
-  [{:chequer/keys [db live]}]
+  "GET /healthz handler: 200 ok once the database answers SELECT 1."
+  [{:chequer/keys [db]}]
   (db/q1 db ["SELECT 1"])
-  (let [{:keys [streams cache]} (live/stats live)]
-    {:status 200
-     :headers {"Content-Type" "text/plain; charset=utf-8"}
-     :body (str "ok\n"
-                "streams=" streams "\n"
-                (str/join " " (cons "cache" (map (fn [[k v]] (str (name k) "=" v)) (sort cache)))) "\n")}))
+  {:status 200
+   :headers {"Content-Type" "text/plain; charset=utf-8"}
+   :body "ok\n"})
+
+
+(defn- bearer-token
+  "The bearer token in the request's Authorization header, or nil."
+  [req]
+  (some->> (get-in req [:headers "authorization"])
+           (re-matches #"(?i:bearer) +(\S+) *")
+           (second)))
+
+
+(defn- metrics-page
+  "GET /metrics handler: the server's metrics in the Prometheus text format. If a metrics
+  token is configured, the request must carry it as a bearer token."
+  [{:chequer/keys [cfg db live metrics server-stats] :as req}]
+  (let [token (get-in cfg [:metrics :token])]
+    (if (or (nil? token) (crypto/constant-time= token (bearer-token req)))
+      {:status 200
+       :headers {"Content-Type" metrics/content-type}
+       :body (metrics/scrape metrics {:db db
+                                      :live live
+                                      :server-stats (when server-stats (server-stats))})}
+      {:status 401
+       :headers {"Content-Type" "text/plain; charset=utf-8"
+                 "WWW-Authenticate" "Bearer"}
+       :body "Unauthorized"})))
 
 
 (def ^:private routes
   "Application routes as [method path-pattern handler]."
-  (vec (concat [[:get ["healthz"] healthz]]
+  (vec (concat [[:get ["healthz"] healthz]
+                [:get ["metrics"] metrics-page]]
                emoji/routes
                history/routes
                lists/routes
@@ -52,6 +76,16 @@
   {"js" ["js" "text/javascript; charset=utf-8"]
    "css" ["css" "text/css; charset=utf-8"]
    "img" ["svg" "image/svg+xml; charset=utf-8"]})
+
+
+(defn- route-name
+  "The name metrics use for the route of a request: its pattern, static for any path under
+  the static directories, or unmatched."
+  [method uri]
+  (or (router/route-path routes method uri)
+      (when-let [[_ dir] (re-find #"^/([a-z]+)/" uri)]
+        (when (static-dirs dir) "static"))
+      "unmatched"))
 
 
 (defn wrap-static
@@ -88,16 +122,23 @@
 
 
 (defn wrap-system
-  "Put the database, config, live state and OIDC provider (in OIDC mode) on each request as
-  :chequer/db, :chequer/cfg, :chequer/live and :chequer/oidc."
-  [handler {:keys [db cfg live oidc]}]
+  "Put the database, config, live state, metrics, OIDC provider (in OIDC mode) and function
+  returning the HTTP server's stats on each request as :chequer/db, :chequer/cfg,
+  :chequer/live, :chequer/metrics, :chequer/oidc and :chequer/server-stats."
+  [handler {:keys [db cfg live metrics oidc server-stats]}]
   (fn [req]
-    (handler (assoc req :chequer/db db :chequer/cfg cfg :chequer/live live :chequer/oidc oidc))))
+    (handler (assoc req
+                    :chequer/db db
+                    :chequer/cfg cfg
+                    :chequer/live live
+                    :chequer/metrics metrics
+                    :chequer/oidc oidc
+                    :chequer/server-stats server-stats))))
 
 
 (defn handler
-  "The application's ring handler for the running system sys ({:db .. :cfg .. :live ..},
-  plus :oidc in OIDC mode)."
+  "The application's ring handler for the running system sys ({:db .. :cfg .. :live ..
+  :metrics ..}, plus :oidc in OIDC mode)."
   [{:keys [cfg live] :as sys}]
   (-> (router/handler routes)
       (live/wrap-touch live)
@@ -133,10 +174,15 @@
 
 (defn- start-server
   "Start the HTTP server for the components of sys on the configured listen address."
-  [{:keys [cfg] :as sys}]
-  (let [{:keys [host port]} (get-in cfg [:server :listen])]
-    (adapter/run-server (wrap-request-log (handler sys))
-                        {:host host :port port :strategy :fibers})))
+  [{:keys [cfg metrics] :as sys}]
+  (let [{:keys [host port]} (get-in cfg [:server :listen])
+        ;; The handler reports on the server that runs it, which doesn't exist yet.
+        server (atom nil)
+        sys (assoc sys :server-stats #(some-> @server adapter/server-stats))]
+    (reset! server (adapter/run-server (-> (handler sys)
+                                           (metrics/wrap-metrics metrics route-name)
+                                           (wrap-request-log))
+                                       {:host host :port port :strategy :fibers}))))
 
 
 (defn- stop-sweeper!
@@ -156,9 +202,10 @@
           :stop db/close!}
      :live {:start live/live
             :stop live/stop!}
+     :metrics {:start metrics/metrics}
      ;; TODO: rename this to a more general :auth component?
      :oidc {:const nil}
-     :server {:deps [:cfg :db :live :oidc]
+     :server {:deps [:cfg :db :live :metrics :oidc]
               :start start-server
               :stop adapter/stop-server}}
 
@@ -171,7 +218,7 @@
 
 (defn start!
   "Start the system for the config cfg: open and migrate the database, then start the HTTP
-  server. Returns the running system {:cfg .. :db .. :live .. :oidc .. :server .. :sweeper ..}.
+  server. Returns the running system {:cfg .. :db .. :live .. :metrics .. :oidc .. :server .. :sweeper ..}.
   If a component fails to start, the ones already started are stopped and the failure is
   rethrown."
   [cfg]
