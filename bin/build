@@ -11,6 +11,8 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 build-version() {
     if [[ -n $CHEQUER_VERSION ]]; then
         echo "$CHEQUER_VERSION"
+    elif ! git rev-parse --verify --quiet HEAD > /dev/null 2>&1; then
+        echo "unknown"
     else
         git describe --tags --match '[0-9]*.[0-9]*.[0-9]*' --dirty 2> /dev/null \
             || echo "0.0.0-$(git rev-list --count HEAD)-g$(git describe --always --exclude '*' --dirty)"
@@ -18,7 +20,39 @@ build-version() {
 }
 
 build-commit() {
-    echo "${CHEQUER_COMMIT:-$(git rev-parse HEAD)}"
+    echo "${CHEQUER_COMMIT:-$(git rev-parse --verify --quiet HEAD 2> /dev/null || echo unknown)}"
+}
+
+# Print an error message and exit.
+fail() {
+    echo "$1" >&2
+    exit 1
+}
+
+# Print the changelog with its unreleased changes moved under a heading for version $1, and
+# links to compare the versions. The first release has nothing to compare to, so it links to
+# its tag instead.
+stamp-changelog() {
+    awk -v version="$1" -v date="$(date +%F)" '
+      /^## \[Unreleased\]/ {
+        print "## [Unreleased]\n\n...\n\n"
+        print "## [" version "] - " date
+        next
+      }
+      /^\[Unreleased\]: / {
+        repo = $2
+        sub(/\/(compare|commits)\/.*/, "", repo)
+        print "[Unreleased]: " repo "/compare/" version "...HEAD"
+        if (match($2, /\/compare\/.*\.\.\.HEAD$/)) {
+          previous = substr($2, RSTART + 9, RLENGTH - 16)
+          print "[" version "]: " repo "/compare/" previous "..." version
+        } else {
+          print "[" version "]: " repo "/releases/tag/" version
+        }
+        next
+      }
+      { print }
+    ' CHANGELOG.md
 }
 
 if [[ $1 = clean ]]; then
@@ -26,6 +60,29 @@ if [[ $1 = clean ]]; then
 
 elif [[ $1 = version ]]; then
     build-version
+
+elif [[ $1 = prep-release ]]; then
+    # Stamp the changelog with a new version, then commit and tag it. Nothing is pushed.
+    version="$2"
+    [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] \
+        || fail "Usage: bin/build prep-release VERSION (like 1.2.3)"
+    [[ $(jj log --no-graph -r @ -T 'empty && !description') = true ]] \
+        || fail "The working copy has changes or a description; finish it and run 'jj new' first"
+    latest="$(jj tag list -T 'name ++ "\n"' | grep -xE '[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -n 1 || true)"
+    if [[ -n $latest && $(printf '%s\n' "$latest" "$version" | sort -V | tail -n 1) = "$latest" ]]; then
+        fail "Version $version is not newer than the latest release, $latest"
+    fi
+    awk '/^## / { unreleased = /^## \[Unreleased\]/; next }
+         /^\[/ { unreleased = 0 }
+         unreleased && NF && $0 != "..." { found = 1 }
+         END { exit !found }' CHANGELOG.md \
+        || fail "CHANGELOG.md has no unreleased changes"
+
+    changelog="$(stamp-changelog "$version")"
+    printf '%s\n' "$changelog" > CHANGELOG.md
+    jj commit --quiet -m "Prepare release $version"
+    jj tag set --quiet "$version" -r @-
+    echo "Prepared release $version; check it with: jj show $version"
 
 elif [[ $1 = release ]]; then
     shift
