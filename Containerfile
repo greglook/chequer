@@ -21,8 +21,8 @@ RUN apt-get update \
       ca-certificates curl git liblz4-1 zlib1g libtinfo6 libuuid1 libsqlite3-0 \
  && rm -rf /var/lib/apt/lists/*
 
-ARG JOLT_VERSION=v0.8.34
-ARG JOLT_SHA256=d486cdd8c87c4ad65851e437e2c18c8ee5decce156b5bc7b016882bc22484462
+ARG JOLT_VERSION=v0.8.37
+ARG JOLT_SHA256=7a2192bca47911cc9038c47d75ff39950435ec0189a275077b6b420dd5b61eff
 
 RUN curl -fsSL https://raw.githubusercontent.com/jolt-lang/jolt/main/install \
       | bash -s -- --dir /usr/local/bin --version "$JOLT_VERSION" --checksum "$JOLT_SHA256"
