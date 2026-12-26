@@ -8,6 +8,11 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 
+...
+
+
+## [0.1.0] - 2026-12-26
+
 First stable release.
 
 ### Added
@@ -28,4 +33,5 @@ First stable release.
 - Container images published to `ghcr.io/greglook/chequer`.
 
 
-[Unreleased]: https://github.com/greglook/chequer/commits/main
+[Unreleased]: https://github.com/greglook/chequer/compare/0.1.0...HEAD
+[0.1.0]: https://github.com/greglook/chequer/releases/tag/0.1.0
