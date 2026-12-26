@@ -1,9 +1,9 @@
 (ns chequer.test-helpers
   (:require
+    [chequer.auth.users :as users]
+    [chequer.common.db :as db]
     [chequer.data.lists :as lists]
     [chequer.data.plans :as plans]
-    [chequer.db :as db]
-    [chequer.users :as users]
     [clojure.string :as str]
     [clojure.tools.logging.impl :as log-impl]
     [jolt.fs :as fs]))

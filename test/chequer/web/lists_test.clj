@@ -1,13 +1,13 @@
 (ns chequer.web.lists-test
   (:require
+    [chequer.common.db :as db]
+    [chequer.common.time :as time]
     [chequer.config :as config]
     [chequer.core :as core]
     [chequer.data.lists :as lists]
     [chequer.data.plans :as plans]
-    [chequer.db :as db]
-    [chequer.live :as live]
+    [chequer.server.live :as live]
     [chequer.test-helpers :as helpers]
-    [chequer.time :as time]
     [clojure.core.async :as async]
     [clojure.data.json :as json]
     [clojure.set :as set]

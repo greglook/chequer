@@ -1,8 +1,9 @@
 (ns chequer.web.layout
   "The page shell shared by every full-page response, and the viewer's time zone."
   (:require
-    [chequer.time :as time]
+    [chequer.common.time :as time]
     [chequer.web.common :as web]
+    [chequer.web.emoji :as emoji]
     [clojure.string :as str]
     [jolt.datastar.html :as h]))
 
@@ -122,4 +123,4 @@ function toggleTheme() {
                                            :title "Toggle dark mode" :aria-label "Toggle dark mode"}
                 theme-choices])]]
            [:main body]
-           web/icon-picker]])))
+           emoji/icon-picker]])))

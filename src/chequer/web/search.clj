@@ -1,7 +1,7 @@
 (ns chequer.web.search
   "The search page, which searches as you type."
   (:require
-    [chequer.search :as search]
+    [chequer.data.search :as search]
     [chequer.web.common :as web :refer [html html-response raw]]
     [chequer.web.layout :as layout]
     [clojure.string :as str]

@@ -88,6 +88,11 @@
                  :git/sha "fdd1d0bc432f63db69e3a72167ef5e46f10dfba7"}}
    :main-opts  ["-m" "carve.main"]}
 
+  :hiera
+  {:deps {io.github.greglook/clj-hiera {:git/tag "2.0.0", :git/sha "b14e514"}}
+   :exec-fn hiera.main/graph
+   :exec-args {:cluster-depth 2}}
+
   :test
   {:extra-paths ["test"]
    :extra-deps

@@ -14,7 +14,7 @@ Chequer is a simple web application that runs from a single binary and stores it
 - **UI:** Server-rendered HTML using [Datastar](https://data-star.dev/), with
   updates delivered over server-sent events (SSE). There is no separate
   frontend build step.
-- **State:** A component system (`chequer.system`) defined in `chequer.core` holds the running components: the
+- **State:** A component system (`chequer.server.system`) defined in `chequer.core` holds the running components: the
   database, the live-update state, the request metrics, the OIDC provider, the HTTP server, and the session sweeper. Each component
   declares its `:deps`; the system starts them in dependency order and stops them in reverse.
 
@@ -303,7 +303,7 @@ trigger enforces. Publishing also reveals the history from before it.
 
 - Every mutation finds the row it changes through a visibility check in the
   same transaction, and pages check once before rendering
-  (`chequer.access`).
+  (`chequer.data.access`).
 - Events outlive what they describe, so the `:delete` event of a private plan
   or list says it was private, and its history stays visible to its owner only.
 - A plan's tasks are copied when it's added to a list, so adding a private plan

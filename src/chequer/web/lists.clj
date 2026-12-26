@@ -1,21 +1,22 @@
 (ns chequer.web.lists
   "List pages, their SSE streams, and the list, section and task mutation handlers."
   (:require
-    [chequer.access :as access]
+    [chequer.auth.users :as users]
+    [chequer.common.db :as db]
+    [chequer.common.time :as time]
+    [chequer.data.access :as access]
     [chequer.data.add-plan :as add-plan]
     [chequer.data.lists :as lists]
     [chequer.data.plans :as plans]
-    [chequer.db :as db]
-    [chequer.live :as live]
-    [chequer.markdown :as md]
-    [chequer.time :as time]
-    [chequer.users :as users]
+    [chequer.server.live :as live]
     [chequer.web.common :as web :refer [action delete-menu-item edit-form
                                         edit-icon-button edit-toggle errors-el escape-expr field
-                                        html html-response
-                                        icon-field more-menu move-buttons mutate raw
+                                        html html-response more-menu mutate raw
                                         text-response toggle-signal]]
+    [chequer.web.emoji :as emoji]
     [chequer.web.layout :as layout]
+    [chequer.web.markdown :as md]
+    [chequer.web.tasks :as tasks]
     [clojure.string :as str]
     [jolt.datastar.core :as ds]))
 
@@ -102,7 +103,7 @@
   "The fields of a task form."
   [t v]
   (list (field "Title" "title" (:task/title t) {:required true})
-        (icon-field (:task/icon t))
+        (emoji/icon-field (:task/icon t))
         (due-field (:task/due-at t) v)
         [:label "Assignee"
          [:select {:name "assignee"}
@@ -124,13 +125,13 @@
         state (:task/state t)
         signal (toggle-signal "Task" id)
         description (:task/description t)]
-    [:li.task (merge {:id el-id :class (name state)} (web/expandable el-id signal) (web/draggable id path))
-     [:div.row (web/expand-row-attrs el-id)
-      web/drag-grip
+    [:li.task (merge {:id el-id :class (name state)} (tasks/expandable el-id signal) (tasks/draggable id path))
+     [:div.row (tasks/expand-row-attrs el-id)
+      tasks/drag-grip
       [:input {:type "checkbox" :title "Done" :checked (= :completed state)
                :data-on:change (str "@post('" path "/state?to=' + (el.checked ? 'completed' : 'pending'))")}]
       [:span.icon (:task/icon t)]
-      (web/expand-title el-id (:task/title t) description)
+      (tasks/expand-title el-id (:task/title t) description)
       (when (= :skipped state)
         [:span.badge {:class (name state)} (name state)])
       (due-el (:task/due-at t) (lists/overdue? t (:now v)) v)
@@ -143,11 +144,11 @@
            (web/menu-button (state-icons s) (state-actions s) (str "@post('" (state-url id s) "')")))
          (web/history-menu-item path)
          (delete-menu-item "Delete this task?" path))]]
-     (web/expanded-card el-id signal
-                        [["State" (name state)]
-                         ["Due" (some-> (:task/due-at t) (time/format-date (:tz v)))]
-                         ["Assignee" (some->> (:task/assignee t) (find-user v) :title)]]
-                        (some-> description md/render))
+     (tasks/expanded-card el-id signal
+                          [["State" (name state)]
+                           ["Due" (some-> (:task/due-at t) (time/format-date (:tz v)))]
+                           ["Assignee" (some->> (:task/assignee t) (find-user v) :title)]]
+                          (some-> description md/render))
      (edit-form signal path
                 (task-form t v)
                 (errors-el (str "task-" id "-errors"))
@@ -157,9 +158,9 @@
 (defn- new-task-form
   [list-id section-id]
   (let [suffix (str list-id (when section-id (str "-" section-id)))]
-    (web/new-task-form (str "/lists/" list-id "/tasks")
-                       (when section-id [:input {:type "hidden" :name "section" :value (str section-id)}])
-                       (errors-el (str "new-task-" suffix "-errors")))))
+    (tasks/new-task-form (str "/lists/" list-id "/tasks")
+                         (when section-id [:input {:type "hidden" :name "section" :value (str section-id)}])
+                         (errors-el (str "new-task-" suffix "-errors")))))
 
 
 (defn- render-section-header
@@ -172,10 +173,10 @@
         signal (toggle-signal "Section" id)]
     [:header (merge {:id (str "list-section-" id "-header")} (edit-toggle signal))
      [:h2
-      (web/collapse-toggle (str "list-" list-id) (str "list-section-" id) (:list.section/icon section) (:list.section/title section)
-                           (str (closed-count counts) "/" task-count))
+      (tasks/collapse-toggle (str "list-" list-id) (str "list-section-" id) (:list.section/icon section) (:list.section/title section)
+                             (str (closed-count counts) "/" task-count))
       [:span.controls
-       (move-buttons path)
+       (tasks/move-buttons path)
        (edit-icon-button signal)
        (more-menu
          (delete-completed-menu-item (:completed counts 0) (str path "/completed"))
@@ -183,7 +184,7 @@
                            path))]]
      (edit-form signal path
                 (field "Title" "title" (:list.section/title section) {:required true})
-                (icon-field (:list.section/icon section))
+                (emoji/icon-field (:list.section/icon section))
                 (errors-el (str "list-section-" id "-errors"))
                 [:button "Save"])]))
 
@@ -206,7 +207,7 @@
 
 (defn- task-list
   [src list-id section-id task-ids v]
-  [:ul.tasks (web/task-list-attrs section-id) (map #(vector task-view src list-id % v) task-ids)])
+  [:ul.tasks (tasks/task-list-attrs section-id) (map #(vector task-view src list-id % v) task-ids)])
 
 
 (defn- section-header-view
@@ -222,7 +223,7 @@
   parts inside it, the header and each task, patchable on their own."
   [src list-id {:keys [section task-ids]} v]
   (let [id (:list.section/id section)]
-    [:section.list-section (web/collapsible (str "list-" list-id) (str "list-section-" id))
+    [:section.list-section (tasks/collapsible (str "list-" list-id) (str "list-section-" id))
      [section-header-view src list-id section (count task-ids)]
      (task-list src list-id id task-ids v)
      [new-task-form list-id id]]))
@@ -232,15 +233,15 @@
   "#list-<id>-tasks-header, re-rendered like section-header-view."
   [{:chequer/keys [db live]} list-id task-count]
   @(live/cell live [:list list-id :header])
-  (web/unsectioned-header (str "list-" list-id)
-                          (str (closed-count (lists/load-unsectioned-counts db list-id)) "/" task-count)))
+  (tasks/unsectioned-header (str "list-" list-id)
+                            (str (closed-count (lists/load-unsectioned-counts db list-id)) "/" task-count)))
 
 
 (defn- render-unsectioned
   "The virtual section, always first, of the tasks that aren't in a section."
   [src list-id task-ids v]
   (let [owner (str "list-" list-id)]
-    [:section.list-section.unsectioned (web/collapsible owner (web/unsectioned-id owner))
+    [:section.list-section.unsectioned (tasks/collapsible owner (tasks/unsectioned-id owner))
      [unsectioned-header-view src list-id (count task-ids)]
      (task-list src list-id nil task-ids v)
      [new-task-form list-id nil]]))
@@ -297,7 +298,7 @@
       (if (:mine? v)
         [:a.toggle.on {:href path} "Assigned to me"]
         [:a.toggle {:href (str path "?mine=1")} "Assigned to me"])
-      (web/header-actions
+      (tasks/header-actions
         (str "list-" id) signal
         (web/history-menu-item path)
         (if archived?
@@ -309,7 +310,7 @@
         (delete-menu-item "Delete this list?" path))]
      (edit-form signal path
                 (field "Title" "title" (:list/title l) {:required true})
-                (icon-field (:list/icon l))
+                (emoji/icon-field (:list/icon l))
                 (due-field (:list/due-at l) v)
                 [:label "Description" [:textarea {:name "description" :rows 3} (or (:list/description l) "")]]
                 (errors-el (str "list-" id "-errors"))
@@ -488,7 +489,7 @@
                                      [:a {:href "/"} "Show active"]
                                      [:a {:href "/lists?archived=1"} "Show archived"])]
                                   [:div#live web/live-attrs fragment]
-                                  web/prune-collapsed)))))
+                                  tasks/prune-collapsed)))))
 
 
 (defn new-page
@@ -503,7 +504,7 @@
                                 [:h1 "New list"]
                                 [:form {:method "post" :action "/lists" :data-on:submit (action "post" "/lists")}
                                  (field "Title" "title" nil {:required true :autofocus true})
-                                 (icon-field nil)
+                                 (emoji/icon-field nil)
                                  (field "Due" "due" nil {:type "date"})
                                  [:label "Description" [:textarea {:name "description" :rows 4}]]
                                  (web/private-field "list" private?)
@@ -581,7 +582,7 @@
   [req]
   (mutate req "new-list-errors"
           (fn [tx user body]
-            (let [id (lists/create-list! tx user (web/with-auto-icon req (merge {:title nil} (list-attrs body req) (web/private-param body))))]
+            (let [id (lists/create-list! tx user (emoji/with-auto-icon req (merge {:title nil} (list-attrs body req) (web/private-param body))))]
               (add-plan/add-plans! tx user id (plan-ids body))
               (web/list-path id (:title body))))
           #(web/created-response req %)))
@@ -632,7 +633,7 @@
   (let [id (by-id req)]
     (mutate req (str "new-list-section-" id "-errors")
             (fn [tx user body]
-              (lists/create-section! tx user (assoc (web/with-auto-icon req (merge {:title nil} (select-keys body [:title :icon])))
+              (lists/create-section! tx user (assoc (emoji/with-auto-icon req (merge {:title nil} (select-keys body [:title :icon])))
                                                     :list-id id))))))
 
 
@@ -660,7 +661,7 @@
 (defn move-section
   "POST /list-sections/:id/move?dir=up|down."
   [req]
-  (web/move req lists/move-section!))
+  (tasks/move req lists/move-section!))
 
 
 (defn create-task
@@ -671,9 +672,9 @@
             (fn [tx user body]
               (let [section (web/parse-id (:section body))]
                 (web/with-errors-id (str "new-task-" id (when section (str "-" section)) "-errors")
-                  #(lists/create-task! tx user (assoc (web/with-auto-icon req (merge {:title nil} (task-attrs tx body req)))
+                  #(lists/create-task! tx user (assoc (emoji/with-auto-icon req (merge {:title nil} (task-attrs tx body req)))
                                                       :list-id id :section-id section)))))
-            (web/create-task-response req))))
+            (tasks/create-task-response req))))
 
 
 (defn update-task
@@ -694,7 +695,7 @@
 (defn move-task
   "POST /tasks/:id/move?section=<id>&before=<id>."
   [req]
-  (web/place req lists/place-task!))
+  (tasks/place req lists/place-task!))
 
 
 (def ^:private states-by-name

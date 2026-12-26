@@ -1,10 +1,10 @@
 (ns chequer.web.plans-test
   (:require
+    [chequer.common.db :as db]
     [chequer.config :as config]
     [chequer.core :as core]
     [chequer.data.plans :as plans]
-    [chequer.db :as db]
-    [chequer.live :as live]
+    [chequer.server.live :as live]
     [chequer.test-helpers :as helpers]
     [clojure.core.async :as async]
     [clojure.data.json :as json]

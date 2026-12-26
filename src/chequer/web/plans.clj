@@ -1,17 +1,19 @@
 (ns chequer.web.plans
   "Plan pages, the plan SSE stream, and the plan, section and task mutation handlers."
   (:require
-    [chequer.access :as access]
+    [chequer.common.db :as db]
+    [chequer.data.access :as access]
     [chequer.data.plans :as plans]
-    [chequer.db :as db]
-    [chequer.live :as live]
-    [chequer.markdown :as md]
+    [chequer.server.live :as live]
     [chequer.web.common :as web
      :refer [action delete-menu-item
              edit-form edit-icon-button edit-toggle errors-el field
-             html html-response icon-field more-menu move-buttons mutate raw
+             html html-response more-menu mutate raw
              text-response toggle-signal]]
-    [chequer.web.layout :as layout]))
+    [chequer.web.emoji :as emoji]
+    [chequer.web.layout :as layout]
+    [chequer.web.markdown :as md]
+    [chequer.web.tasks :as tasks]))
 
 
 ;; ## Rendering
@@ -20,7 +22,7 @@
   "The fields of a task form."
   [t]
   (list (field "Title" "title" (:plan.task/title t) {:required true})
-        (icon-field (:plan.task/icon t))
+        (emoji/icon-field (:plan.task/icon t))
         [:label "Description" [:textarea {:name "description" :rows 3} (or (:plan.task/description t) "")]]))
 
 
@@ -34,15 +36,15 @@
         signal (toggle-signal "Task" id)
         errors (str "plan-task-" id "-errors")
         description (:plan.task/description t)]
-    [:li.plan-task (merge {:id el-id} (web/expandable el-id signal) (web/draggable id path))
-     [:div.row (web/expand-row-attrs el-id)
-      web/drag-grip
+    [:li.plan-task (merge {:id el-id} (tasks/expandable el-id signal) (tasks/draggable id path))
+     [:div.row (tasks/expand-row-attrs el-id)
+      tasks/drag-grip
       [:span.icon (:plan.task/icon t)]
-      (web/expand-title el-id (:plan.task/title t) description)
+      (tasks/expand-title el-id (:plan.task/title t) description)
       [:span.controls
        (edit-icon-button signal)
        (more-menu (delete-menu-item "Delete this task?" path))]]
-     (web/expanded-card el-id signal [] (some-> description md/render))
+     (tasks/expanded-card el-id signal [] (some-> description md/render))
      (edit-form signal path
                 (task-form t)
                 (errors-el errors)
@@ -52,9 +54,9 @@
 (defn- new-task-form
   [plan-id section-id]
   (let [suffix (str plan-id (when section-id (str "-" section-id)))]
-    (web/new-task-form (str "/plans/" plan-id "/tasks")
-                       (when section-id [:input {:type "hidden" :name "section" :value (str section-id)}])
-                       (errors-el (str "new-plan-task-" suffix "-errors")))))
+    (tasks/new-task-form (str "/plans/" plan-id "/tasks")
+                         (when section-id [:input {:type "hidden" :name "section" :value (str section-id)}])
+                         (errors-el (str "new-plan-task-" suffix "-errors")))))
 
 
 (defn- render-section-header
@@ -66,14 +68,14 @@
         signal (toggle-signal "Section" id)]
     [:header (merge {:id (str "plan-section-" id "-header")} (edit-toggle signal))
      [:h2
-      (web/collapse-toggle (str "plan-" plan-id) (str "plan-section-" id) (:plan.section/icon section) (:plan.section/title section) task-count)
+      (tasks/collapse-toggle (str "plan-" plan-id) (str "plan-section-" id) (:plan.section/icon section) (:plan.section/title section) task-count)
       [:span.controls
-       (move-buttons path)
+       (tasks/move-buttons path)
        (edit-icon-button signal)
        (more-menu (delete-menu-item "Delete this section and its tasks?" path))]]
      (edit-form signal path
                 (field "Title" "title" (:plan.section/title section) {:required true})
-                (icon-field (:plan.section/icon section))
+                (emoji/icon-field (:plan.section/icon section))
                 (errors-el (str "plan-section-" id "-errors"))
                 [:button "Save"])]))
 
@@ -87,7 +89,7 @@
 
 (defn- task-list
   [src plan-id section-id task-ids]
-  [:ul.plan-tasks (web/task-list-attrs section-id) (map #(vector plan-task-view src plan-id %) task-ids)])
+  [:ul.plan-tasks (tasks/task-list-attrs section-id) (map #(vector plan-task-view src plan-id %) task-ids)])
 
 
 (defn- render-section
@@ -95,7 +97,7 @@
   parts inside it, the header and each task, patchable on their own."
   [src plan-id {:keys [section task-ids]}]
   (let [id (:plan.section/id section)]
-    [:section.plan-section (web/collapsible (str "plan-" plan-id) (str "plan-section-" id))
+    [:section.plan-section (tasks/collapsible (str "plan-" plan-id) (str "plan-section-" id))
      [render-section-header plan-id section (count task-ids)]
      (task-list src plan-id id task-ids)
      [new-task-form plan-id id]]))
@@ -105,8 +107,8 @@
   "The virtual section, always first, of the tasks that aren't in a section."
   [src plan-id task-ids]
   (let [owner (str "plan-" plan-id)]
-    [:section.plan-section.unsectioned (web/collapsible owner (web/unsectioned-id owner))
-     [web/unsectioned-header owner (count task-ids)]
+    [:section.plan-section.unsectioned (tasks/collapsible owner (tasks/unsectioned-id owner))
+     [tasks/unsectioned-header owner (count task-ids)]
      (task-list src plan-id nil task-ids)
      [new-task-form plan-id nil]]))
 
@@ -125,7 +127,7 @@
        [:div.markdown (raw (md/render d))])
      [:div.controls
       [:a.button.primary {:href (str "/lists/new?plan=" id)} "Start a list from this plan"]
-      (web/header-actions
+      (tasks/header-actions
         (str "plan-" id) signal
         (web/history-menu-item path)
         (when (:plan/private? p)
@@ -133,7 +135,7 @@
         (delete-menu-item "Delete this plan?" path))]
      (edit-form signal path
                 (field "Title" "title" (:plan/title p) {:required true})
-                (icon-field (:plan/icon p))
+                (emoji/icon-field (:plan/icon p))
                 [:label "Description" [:textarea {:name "description" :rows 3} (or (:plan/description p) "")]]
                 (errors-el (str "plan-" id "-errors"))
                 [:button "Save"])]))
@@ -186,7 +188,7 @@
                                          [:span.icon (:plan/icon p)] " " (:plan/title p)
                                          (when (:plan/private? p) web/private-badge)]])]
                                 [:p.empty "No plans yet."])
-                              web/prune-collapsed)))
+                              tasks/prune-collapsed)))
 
 
 (defn new-page
@@ -197,7 +199,7 @@
                               [:h1 "New plan"]
                               [:form {:method "post" :action "/plans" :data-on:submit (action "post" "/plans")}
                                (field "Title" "title" nil {:required true :autofocus true})
-                               (icon-field nil)
+                               (emoji/icon-field nil)
                                [:label "Description" [:textarea {:name "description" :rows 4}]]
                                (web/private-field "plan" false)
                                (errors-el "new-plan-errors")
@@ -235,9 +237,9 @@
   [req]
   (mutate req "new-plan-errors"
           (fn [tx user params]
-            (-> (plans/create-plan! tx user (web/with-auto-icon req (merge {:title nil}
-                                                                           (entity-attrs params [:title :description :icon])
-                                                                           (web/private-param params))))
+            (-> (plans/create-plan! tx user (emoji/with-auto-icon req (merge {:title nil}
+                                                                             (entity-attrs params [:title :description :icon])
+                                                                             (web/private-param params))))
                 (web/plan-path (:title params))))
           #(web/created-response req %)))
 
@@ -269,7 +271,7 @@
   (let [id (:id params)]
     (mutate req (str "new-plan-section-" id "-errors")
             (fn [tx user body]
-              (plans/create-section! tx user (assoc (web/with-auto-icon req (merge {:title nil} (entity-attrs body [:title :icon])))
+              (plans/create-section! tx user (assoc (emoji/with-auto-icon req (merge {:title nil} (entity-attrs body [:title :icon])))
                                                     :plan-id id))))))
 
 
@@ -296,10 +298,10 @@
             (fn [tx user body]
               (let [section (web/parse-id (:section body))]
                 (web/with-errors-id (str "new-plan-task-" id (when section (str "-" section)) "-errors")
-                  #(plans/create-plan-task! tx user (assoc (web/with-auto-icon req (merge {:title nil}
-                                                                                          (select-keys body [:title :description :icon])))
+                  #(plans/create-plan-task! tx user (assoc (emoji/with-auto-icon req (merge {:title nil}
+                                                                                            (select-keys body [:title :description :icon])))
                                                            :plan-id id :section-id section)))))
-            (web/create-task-response req))))
+            (tasks/create-task-response req))))
 
 
 (defn update-task
@@ -320,13 +322,13 @@
 (defn move-section
   "POST /plan-sections/:id/move?dir=up|down."
   [req]
-  (web/move req plans/move-section!))
+  (tasks/move req plans/move-section!))
 
 
 (defn move-task
   "POST /plan-tasks/:id/move?section=<id>&before=<id>."
   [req]
-  (web/place req plans/place-plan-task!))
+  (tasks/place req plans/place-plan-task!))
 
 
 (def routes

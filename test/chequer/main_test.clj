@@ -1,7 +1,7 @@
 (ns chequer.main-test
   (:require
+    [chequer.common.db :as db]
     [chequer.config :as config]
-    [chequer.db :as db]
     [chequer.main :as main]
     [chequer.test-helpers :as th]
     [clojure.test :refer [deftest is]]

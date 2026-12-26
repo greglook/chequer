@@ -45,8 +45,8 @@ bin/test
 Arguments are passed through to the runner, for example to run a single namespace or test:
 
 ```sh
-bin/test -n chequer.auth-test
-bin/test -v chequer.auth-test/single-mode-resolves-the-owner
+bin/test -n chequer.auth.middleware-test
+bin/test -v chequer.auth.middleware-test/single-mode-resolves-the-owner
 ```
 
 Slow tests tagged `^:load` are skipped unless the arguments choose what to include. The load test opens 50

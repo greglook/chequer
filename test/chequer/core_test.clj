@@ -1,10 +1,10 @@
 (ns chequer.core-test
   (:require
+    [chequer.common.db :as db]
     [chequer.config :as config]
     [chequer.core :as core]
-    [chequer.db :as db]
-    [chequer.live :as live]
-    [chequer.metrics :as metrics]
+    [chequer.server.live :as live]
+    [chequer.server.metrics :as metrics]
     [chequer.test-helpers :as helpers]
     [clojure.string :as str]
     [clojure.test :refer [deftest is]]

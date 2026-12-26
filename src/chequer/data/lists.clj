@@ -2,12 +2,12 @@
   "Lists, list sections and tasks: validation, mutations (each logged as events), task states and
   derived values."
   (:require
-    [chequer.access :as access]
+    [chequer.common.db :as db]
+    [chequer.common.time :as time]
+    [chequer.data.access :as access]
+    [chequer.data.event :as event]
     [chequer.data.plans :as plans]
-    [chequer.db :as db]
-    [chequer.event :as event]
-    [chequer.rank :as rank]
-    [chequer.time :as time]
+    [chequer.data.rank :as rank]
     [jdbc.core :as jdbc]))
 
 

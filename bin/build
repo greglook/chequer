@@ -155,6 +155,10 @@ elif [[ $1 = update-emoji ]]; then
     cp "$tmp/emoji.txt" "$out"
     echo "Wrote $(grep -vc '^#' "$out") emoji to $out"
 
+elif [[ $1 = hiera ]]; then
+    shift
+    exec clojure -X:hiera "$@"
+
 else
     echo "Unknown subcommand: $1" >&2
     exit 1

@@ -1,9 +1,9 @@
 (ns chequer.web.history
   "History pages for plans, lists and tasks, read from the event log a page at a time."
   (:require
-    [chequer.access :as access]
-    [chequer.event :as event]
-    [chequer.time :as time]
+    [chequer.common.time :as time]
+    [chequer.data.access :as access]
+    [chequer.data.event :as event]
     [chequer.web.common :as web :refer [html html-response text-response]]
     [chequer.web.layout :as layout]
     [jolt.datastar.core :as ds]))

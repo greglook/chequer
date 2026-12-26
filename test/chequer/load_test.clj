@@ -2,11 +2,11 @@
   "Many open pages against a real server. Tagged ^:load, so bin/test skips it; run it with
   bin/test -i :load."
   (:require
+    [chequer.common.db :as db]
     [chequer.config :as config]
     [chequer.core :as core]
     [chequer.data.lists :as lists]
-    [chequer.db :as db]
-    [chequer.live :as live]
+    [chequer.server.live :as live]
     [chequer.test-helpers :as helpers]
     [clojure.core.async :as async]
     [clojure.data.json :as json]

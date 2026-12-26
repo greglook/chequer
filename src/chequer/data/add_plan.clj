@@ -2,10 +2,10 @@
   "Adding plans to a list: plan sections merge into list sections by title, and plan tasks are
   copied into them unless their destination already holds a task with the same title."
   (:require
+    [chequer.common.db :as db]
+    [chequer.data.event :as event]
     [chequer.data.lists :as lists]
     [chequer.data.plans :as plans]
-    [chequer.db :as db]
-    [chequer.event :as event]
     [clojure.string :as str]
     [jdbc.core :as jdbc]))
 

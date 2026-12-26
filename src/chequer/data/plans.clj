@@ -1,11 +1,11 @@
 (ns chequer.data.plans
   "Plans, plan sections and plan tasks: validation, mutations (each logged as events) and loading."
   (:require
-    [chequer.access :as access]
-    [chequer.db :as db]
-    [chequer.event :as event]
-    [chequer.rank :as rank]
-    [chequer.time :as time]
+    [chequer.common.db :as db]
+    [chequer.common.time :as time]
+    [chequer.data.access :as access]
+    [chequer.data.event :as event]
+    [chequer.data.rank :as rank]
     [clojure.string :as str]
     [jdbc.core :as jdbc]
     [malli.core :as m]

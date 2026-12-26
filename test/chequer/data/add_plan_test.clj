@@ -1,11 +1,11 @@
 (ns chequer.data.add-plan-test
   (:require
+    [chequer.common.db :as db]
+    [chequer.common.time :as time]
     [chequer.data.add-plan :as add-plan]
     [chequer.data.lists :as lists]
     [chequer.data.plans :as plans]
-    [chequer.db :as db]
     [chequer.test-helpers :as helpers]
-    [chequer.time :as time]
     [clojure.edn :as edn]
     [clojure.test :refer [deftest is testing]]))
 

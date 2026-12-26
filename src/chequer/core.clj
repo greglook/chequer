@@ -1,18 +1,18 @@
 (ns chequer.core
   "System wiring: the ring handler, middleware, and the system of components which\n  hold the application's state, from the database to the HTTP server."
   (:require
-    [chequer.auth :as auth]
-    [chequer.crypto :as crypto]
-    [chequer.db :as db]
-    [chequer.live :as live]
-    [chequer.metrics :as metrics]
-    [chequer.oidc :as oidc]
-    [chequer.router :as router]
-    [chequer.sessions :as sessions]
-    [chequer.system :as system]
+    [chequer.auth.middleware :as auth]
+    [chequer.auth.oidc :as oidc]
+    [chequer.auth.sessions :as sessions]
+    [chequer.common.db :as db]
+    [chequer.server.live :as live]
+    [chequer.server.metrics :as metrics]
+    [chequer.server.router :as router]
+    [chequer.server.system :as system]
     [chequer.web.emoji :as emoji]
     [chequer.web.history :as history]
     [chequer.web.lists :as lists]
+    [chequer.web.login :as login]
     [chequer.web.plans :as plans]
     [chequer.web.search :as search]
     [clojure.java.io :as io]
@@ -24,48 +24,13 @@
     [ring.middleware.params :refer [wrap-params]]))
 
 
-(defn- healthz
-  "GET /healthz handler: 200 ok once the database answers SELECT 1."
-  [{:chequer/keys [db]}]
-  (db/q1 db ["SELECT 1"])
-  {:status 200
-   :headers {"Content-Type" "text/plain; charset=utf-8"}
-   :body "ok\n"})
-
-
-(defn- bearer-token
-  "The bearer token in the request's Authorization header, or nil."
-  [req]
-  (some->> (get-in req [:headers "authorization"])
-           (re-matches #"(?i:bearer) +(\S+) *")
-           (second)))
-
-
-(defn- metrics-page
-  "GET /metrics handler: the server's metrics in the Prometheus text format. If a metrics
-  token is configured, the request must carry it as a bearer token."
-  [{:chequer/keys [cfg db live metrics server-stats] :as req}]
-  (let [token (get-in cfg [:metrics :token])]
-    (if (or (nil? token) (crypto/constant-time= token (bearer-token req)))
-      {:status 200
-       :headers {"Content-Type" metrics/content-type}
-       :body (metrics/scrape metrics {:db db
-                                      :live live
-                                      :server-stats (when server-stats (server-stats))})}
-      {:status 401
-       :headers {"Content-Type" "text/plain; charset=utf-8"
-                 "WWW-Authenticate" "Bearer"}
-       :body "Unauthorized"})))
-
-
 (def ^:private routes
   "Application routes as [method path-pattern handler]."
-  (vec (concat [[:get ["healthz"] healthz]
-                [:get ["metrics"] metrics-page]]
-               emoji/routes
+  (vec (concat emoji/routes
                history/routes
                lists/routes
-               oidc/routes
+               login/routes
+               metrics/routes
                plans/routes
                search/routes)))
 
@@ -142,6 +107,7 @@
   [{:keys [cfg live] :as sys}]
   (-> (router/handler routes)
       (live/wrap-touch live)
+      (live/wrap-session live)
       (auth/wrap-auth (:auth cfg))
       (auth/wrap-origin-check)
       (wrap-cookies)

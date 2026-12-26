@@ -1,15 +1,15 @@
 (ns chequer.web.history-test
   (:require
+    [chequer.common.db :as db]
+    [chequer.common.time :as time]
     [chequer.config :as config]
     [chequer.core :as core]
     [chequer.data.add-plan :as add-plan]
+    [chequer.data.event :as event]
     [chequer.data.lists :as lists]
     [chequer.data.plans :as plans]
-    [chequer.db :as db]
-    [chequer.event :as event]
-    [chequer.live :as live]
+    [chequer.server.live :as live]
     [chequer.test-helpers :as helpers]
-    [chequer.time :as time]
     [clojure.string :as str]
     [clojure.test :refer [deftest is testing]]))
 

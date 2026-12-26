@@ -1,13 +1,13 @@
 (ns chequer.main
   "Command line entry point: subcommands (server, validate, migrate, backup, version), config loading and process lifecycle."
   (:require
-    [chequer.auth :as auth]
+    [chequer.auth.middleware :as auth]
+    [chequer.auth.oidc :as oidc]
+    [chequer.common.db :as db]
+    [chequer.common.time :as time]
+    [chequer.common.version :as version]
     [chequer.config :as config]
     [chequer.core :as core]
-    [chequer.db :as db]
-    [chequer.oidc :as oidc]
-    [chequer.time :as time]
-    [chequer.version :as version]
     [clojure.string :as str]
     [clojure.tools.cli :as cli]
     [clojure.tools.logging :as log]
